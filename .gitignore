@@ -1,0 +1,30 @@
+# Environment & secrets
+.env
+*.pem
+*.key
+
+# Raw datasets & checkpoints (keep PII/API payloads local)
+data/
+videos.csv
+checkpoints/
+logs/
+*.jsonl
+*.parquet
+*.pt
+*.safetensors
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+
+# OS & IDEs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
