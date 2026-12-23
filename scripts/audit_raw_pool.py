@@ -8,13 +8,24 @@ from typing import Dict, List
 import numpy as np
 from datasketch import MinHash, MinHashLSH
 
+YT_REPLY_ZW_PREFIX_RE = re.compile(r"^\u200b@\S+\s*")
 INVISIBLE_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]")
-MATH_ALPHANUM_RE = re.compile(r"[\U0001d400-\U0001d7ff\uff01-\uff5e]")
+INVISIBLE_CHECK_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff\u00ad]")
+MATH_ALPHANUM_RE = re.compile(r"[\U0001d400-\U0001d7ff]")
+FULLWIDTH_RE = re.compile(r"[\uff01-\uff5e]")
+CIRCLED_ENCLOSED_RE = re.compile(r"[\u2460-\u24ff\U0001f100-\U0001f1ff]")
+COMBINING_MARKS_RE = re.compile(r"[\u0300-\u036f\u20dd-\u20e4]")
 CYRILLIC_GREEK_RE = re.compile(r"[\u0400-\u04ff\u0370-\u03ff]")
+SPACED_RE = re.compile(r"(?:\b[A-Za-z0-9]{1,3}\s+){3,}[A-Za-z0-9]{1,3}\b")
+DOTTED_RE = re.compile(r"\b(?:[A-Za-z0-9][.\-_/*]){3,}[A-Za-z0-9]\b")
+BRAND_DIGITS_RE = re.compile(
+    r"\b[A-Za-z]{3,12}(?:77|88|99|123|128|138|168|188|303|365|777|888|4d)\b",
+    re.IGNORECASE,
+)
 
 LEXICAL_PATTERNS = {
     "id": re.compile(
-        r"\b(sl[o0]t|g[a4]c[o0]r|m[a4]xw[i1]n|jud[o0]l|t[o0]g[e3]l|sc[a4]tt[e3]r|z[e3]us|p[o0]l[a4]\s*rtp|wd\s*l[a4]nc[a4]r|jp\s*p[a4]us|b[o0]n[u]s\s*n[e3]w\s*m[e3]mb[e3]r)\b",
+        r"\b(sl[o0]t|g[a4]c[o0]r|m[a4]xw[i1]n|jud[o0]l|t[o0]g[e3]l|sc[a4]tt[e3]r|z[e3]us|p[o0]l[a4]\s*rtp|wd\s*l[a4]nc[a4]r|jp\s*p[a4]us|b[o0]n[u]s\s*n[e3]w\s*m[e3]mb[e3]r|rungkad|boncos|jepe|mahjong\s*ways|link\s*alternatif)\b",
         re.IGNORECASE,
     ),
     "en": re.compile(
@@ -33,13 +44,36 @@ def is_empty_or_invisible(text: str) -> bool:
     return len(INVISIBLE_RE.sub("", text).strip()) == 0
 
 
-def has_unicode_obfuscation_signal(text: str) -> bool:
+def detect_obfuscation_signals(text: str) -> Dict[str, bool]:
+    text_no_reply = YT_REPLY_ZW_PREFIX_RE.sub("", text)
     has_latin = bool(re.search(r"[A-Za-z]", text))
-    return (
-        bool(MATH_ALPHANUM_RE.search(text))
-        or bool(INVISIBLE_RE.search(text))
-        or (has_latin and bool(CYRILLIC_GREEK_RE.search(text)))
-    )
+    math_hit = bool(MATH_ALPHANUM_RE.search(text))
+    fullwidth_hit = bool(FULLWIDTH_RE.search(text))
+    circled_hit = bool(CIRCLED_ENCLOSED_RE.search(text))
+    combining_hit = bool(COMBINING_MARKS_RE.search(text))
+    homoglyph_hit = has_latin and bool(CYRILLIC_GREEK_RE.search(text))
+    real_invis_hit = bool(INVISIBLE_CHECK_RE.search(text_no_reply))
+    spaced_hit = bool(SPACED_RE.search(text))
+    dotted_hit = bool(DOTTED_RE.search(text))
+    any_real_unicode = math_hit or fullwidth_hit or circled_hit or combining_hit or homoglyph_hit or real_invis_hit
+    yt_reply_zw_only = (not any_real_unicode) and bool(INVISIBLE_RE.search(text))
+    return {
+        "math_alnum": math_hit,
+        "fullwidth": fullwidth_hit,
+        "circled_enclosed": circled_hit,
+        "combining_marks": combining_hit,
+        "homoglyph_cyr_grk": homoglyph_hit,
+        "real_invisible": real_invis_hit,
+        "spaced_letters": spaced_hit,
+        "dotted_punct": dotted_hit,
+        "any_unicode": any_real_unicode,
+        "any_structural": spaced_hit or dotted_hit,
+        "yt_reply_zw_only": yt_reply_zw_only,
+    }
+
+
+def has_unicode_obfuscation_signal(text: str) -> bool:
+    return detect_obfuscation_signals(text)["any_unicode"]
 
 
 def build_minhash(text: str, num_perm: int = 64) -> MinHash:
@@ -108,24 +142,40 @@ def audit_language(records: List[Dict], lang: str, lsh_threshold: float, args: a
     spam_candidates = 0
     benign_unicode_candidates = 0
     unicode_anomaly_hits = 0
+    family_counts = Counter()
 
     for rec in unique_records:
         text = rec["text_raw"]
         blen = rec.get("byte_len", len(text.encode("utf-8")))
         byte_lens_all.append(blen)
-        has_non_ascii = rec.get("has_non_ascii", any(ord(c) > 127 for c in text))
+        text_no_reply = YT_REPLY_ZW_PREFIX_RE.sub("", text)
+        has_non_ascii = any(ord(c) > 127 for c in text_no_reply)
         if has_non_ascii:
             byte_lens_non_ascii.append(blen)
 
-        lex_hit = bool(lex_re.search(text))
+        lex_hit = bool(lex_re.search(text)) or (lang == "id" and bool(BRAND_DIGITS_RE.search(text)))
         redir_hit = bool(REDIRECT_RE.search(text))
-        uni_hit = has_unicode_obfuscation_signal(text)
+        sig = detect_obfuscation_signals(text)
+        uni_hit = sig["any_unicode"]
+        struct_hit = sig["any_structural"]
+
+        for k in (
+            "math_alnum", "fullwidth", "circled_enclosed", "combining_marks",
+            "homoglyph_cyr_grk", "real_invisible", "spaced_letters", "dotted_punct",
+            "yt_reply_zw_only",
+        ):
+            if sig[k]:
+                family_counts[k] += 1
+        if lex_hit:
+            family_counts["lexical_core_or_brand"] += 1
+        if redir_hit:
+            family_counts["redirect_cta"] += 1
         if uni_hit:
             unicode_anomaly_hits += 1
 
         cat = rec.get("category", "unknown")
         cat_total[cat] += 1
-        if lex_hit or redir_hit or uni_hit:
+        if lex_hit or redir_hit or uni_hit or struct_hit:
             spam_candidates += 1
             cat_spam[cat] += 1
         elif has_non_ascii:
@@ -168,6 +218,7 @@ def audit_language(records: List[Dict], lang: str, lsh_threshold: float, args: a
         "estimated_unique_spam_candidates": spam_candidates,
         "estimated_unicode_anomaly_hits": unicode_anomaly_hits,
         "estimated_benign_unicode_candidates": benign_unicode_candidates,
+        "obfuscation_family_counts": dict(family_counts),
         "video_distribution": video_stats,
         "byte_length_all": percentile_summary(byte_lens_all),
         "byte_length_non_ascii": percentile_summary(byte_lens_non_ascii),
