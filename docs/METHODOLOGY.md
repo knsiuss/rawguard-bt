@@ -1,6 +1,6 @@
 # Methodology & Strict Phase-Gated Execution Protocol (`Byte-JEPA`)
 
-**Status:** Execution Blueprint Locked (Aligned with `RESEARCH_SCOPE.md` Rev 3, `ANNOTATION_RUBRIC.md` v1.0, and `DATA_GOVERNANCE_AND_HARVESTING.md`)  
+**Status:** Execution Blueprint Locked (Aligned with `RESEARCH_SCOPE.md` Rev 3, `ANNOTATION_RUBRIC.md` v1.1, and `DATA_GOVERNANCE_AND_HARVESTING.md`)  
 **Target Compute:** NVIDIA H100 (80 GB VRAM, BF16 + SDPA/Flash Attention, dynamic batch padding)  
 **Rule of Execution:** **Zero Skipping.** Every phase has explicit prerequisites, deterministic scripts/modules, and hard **Gate Checks**. Do not advance to Phase $N+1$ until every assertion in Gate $N$ passes.
 
@@ -13,11 +13,11 @@
 | Phase | Core Objective | Module / Script (`[READY]` vs `[BUILD]`) | Hard Exit Gate (Must Pass Before Next Phase) | Forbidden Shortcut |
 | :---: | :--- | :--- | :--- | :--- |
 | **1** | Multi-Wave Bilingual Harvesting (`ID` + `US`) | `[READY]` `scripts/discover_videos.py`<br>`[READY]` `scripts/fetch_youtube_comments.py`<br>`[READY]` `scripts/audit_raw_pool.py` | **Gate 1:** `logs/raw_pool_audit.json` reports `verdict == "PASS"` for both `id` and `en` (`unique >= 80k`, `spam_cand >= 4k`, `benign_uni >= 1k`). | Filtering comments by keywords during crawling; skipping Wave 2 when audit fails. |
-| **2** | Global Dedup, Partition Lock & Labeling | `[BUILD]` `scripts/build_splits.py`<br>`[BUILD]` `scripts/compute_kappa.py` | **Gate 2:** 0% `author_hash` overlap; temporal holdout intact; natural imbalanced Test (`1.5k ID + 1.5k EN`); Hard-Neg Suite (`400 ID + 400 EN`); blind dual-annotation **Cohen's $\kappa \ge 0.80$**. | Mining or enriching before locking `Test`; using LLM auto-labels on `Test` or `Hard Negatives`; balancing `Test` to 50:50. |
+| **2** | Global Dedup, Partition Lock & Labeling | `[BUILD]` `scripts/build_splits.py`<br>`[BUILD]` `scripts/compute_kappa.py` | **Gate 2:** 0% `author_hash` overlap; temporal holdout intact; natural imbalanced Test (`1.5k ID + 1.5k EN`); Hard-Neg Suite (`400 ID + 400 EN`); blind dual-annotation **Cohen's $\kappa \ge 0.80$** per `ANNOTATION_RUBRIC.md` v1.1. | Mining or enriching before locking `Test`; using LLM auto-labels on `Test` or `Hard Negatives`; balancing `Test` to 50:50. |
 | **3** | Raw UTF-8 Pipeline, Codepoint Masking & Orthogonal Obfuscators | `[BUILD]` `src/data/utf8_pipeline.py`<br>`[BUILD]` `src/data/obfuscators.py`<br>`[BUILD]` `tests/test_utf8_and_loofo.py` | **Gate 3:** Unit tests pass: 0 mid-codepoint slices on Head+Tail truncation & span masks; 0% overlap between Pretraining Cross-View families and LOOFO Test families. | Applying `NFKC`/lowercasing to tokenizer-free inputs; slicing raw byte tensors blindly at index 1024. |
 | **4** | Stage-1 SSL Pretraining (`Byte-JEPA` + SSL Controls) | `[BUILD]` `src/models/byte_jepa.py`<br>`[BUILD]` `src/models/ssl_controls.py`<br>`[BUILD]` `src/metrics/rankme.py`<br>`[BUILD]` `src/train_ssl.py` | **Gate 4:** All SSL runs (`Byte-MLM`, `Contrastive`, `Byte-JEPA Mask-Only`, `Byte-JEPA Cross-View`, `EMA-only`, `VICReg-only`) converge cleanly with non-collapsing **RankMe** curves and logged Frozen Linear Probe MCC. | Computing VICReg after L2 normalization; skipping `Mask-Only` or `EMA-only` ablations. |
 | **5** | Stage-2 Supervised Fine-Tuning & Cross-Paradigm Baselines | `[BUILD]` `src/models/baselines.py`<br>`[BUILD]` `src/train_classifier.py` | **Gate 5:** All baselines & SSL checkpoints fine-tuned across **5 fixed seeds** (`42, 1337, 2024, 2025, 2026`), label-efficiency sweep (`10/25/50/100%`), and `512 vs 1024B` sensitivity; decision thresholds tuned on `Val` only. | Applying SMOTE oversampling; tuning thresholds on `Test`; keeping EMA/Predictor active during inference timing. |
-| **6** | Multi-Regime Evaluation, Latent Audits, Stats & Dehydrated Release | `[BUILD]` `src/eval_suite.py`<br>`[BUILD]` `src/stats_tests.py`<br>`[BUILD]` `scripts/export_dehydrated.py` | **Gate 6:** Full tables generated (Natural Test, `ID↔EN` Zero-Shot, Orthogonal LOOFO, Hard-Neg FPR, RankMe/Geometry, Latency, McNemar & ASO) + Dehydrated export verified with **0 `text_raw` columns**. | Reporting Accuracy/ROC-AUC as primary metric; running t-tests instead of McNemar/ASO; pushing raw YouTube text to GitHub. |
+| **6** | Multi-Regime Evaluation, Latent Audits, Stats & Dehydrated Release | `[BUILD]` `src/eval_suite.py`<br>`[BUILD]` `src/stats_tests.py`<br>`[BUILD]` `scripts/export_dehydrated.py` | **Gate 6:** Full tables generated (Natural Test, `ID↔EN` Zero-Shot, Suites 3A/3B/3C separating pure single-family LOOFO vs. `mixed`, Hard-Neg FPR, RankMe/Geometry, Latency, McNemar & ASO) + Dehydrated export verified with **0 `text_raw` columns**. | Mixing `mixed` compound samples into pure single-family LOOFO tables; reporting Accuracy/ROC-AUC as primary metric; pushing raw YouTube text to GitHub. |
 
 ---
 
@@ -72,8 +72,8 @@ Execute these four operations **in exact order**:
      * **Hard-Negative Suite Target:** `400 ID + 400 EN` (`800` total = 200 `benign_unicode` + 200 `anti_judol`/`anti_scam` per language, drawn strictly from `Holdout Test Pool` / disjoint authors).
 
 ### 2.2 Human Verification & Cohen's $\kappa$ Audit (`scripts/compute_kappa.py`)
-1. Export annotation sheets containing **only `comment_id`, `lang`, and `text_raw`** (enforcing the **Golden Text-Only Rule** from `docs/ANNOTATION_RUBRIC.md`).
-2. Annotate `Test Set` (3,000) and `Hard-Negative Suite` (800) with **100% human verification** plus diagnostic tags (`obfuscation_family`, `hard_neg_type`).
+1. Export annotation sheets containing **only `comment_id`, `lang`, and `text_raw`** (enforcing the **Golden Text-Only Rule** from `docs/ANNOTATION_RUBRIC.md` v1.1).
+2. Annotate `Test Set` (3,000) and `Hard-Negative Suite` (800) with **100% human verification** plus diagnostic tags (`obfuscation_family` following strict single-family exclusivity, `obfuscation_components` for `mixed`, and `hard_neg_type`).
 3. Perform **blind dual annotation** on **300–500 stratified samples per language** from `Test + Hard Negatives`. Compute Cohen's $\kappa$; resolve all disagreements via adjudication and version any new edge case into `docs/ANNOTATION_RUBRIC.md`.
 
 ### 2.3 Gate 2 Checklist (Stop Until All Pass)
@@ -112,7 +112,7 @@ Implement two **strictly disjoint** generator modules verified by unit tests:
 | Module | Allowed Families | Usage Scope |
 | :--- | :--- | :--- |
 | **`PretrainCrossViewObfuscator`** | **Encoding & Visual-Script Noise ONLY:** Zero-width / Bidi injection (`U+200B`, `U+200C`, `U+200D`, `U+2060`), Mathematical Alphanumeric / decorative Unicode font mapping, Cross-script homoglyphs (Cyrillic/Greek lookalikes). | Stage-1 SSL pretraining (`Byte-JEPA Cross-View` only). **Never used in LOOFO Test.** |
-| **`LOOFOTestObfuscator`** | **Morphological & Segmentation Noise ONLY:** Phonetic leetspeak (`a→4, e→3, i→1, o→0, s→5, t→7`), intra-word punctuation/whitespace segmentation (`g.a.c.o.r`, `T e l e g r a m`), character transposition & repetition (`gacoorr`). Evaluated alongside **natural in-the-wild obfuscation slices**. | Phase 6 Zero-Shot LOOFO evaluation ONLY. **Never seen during Stage-1 SSL or Stage-2 training.** |
+| **`LOOFOTestObfuscator`** | **Morphological & Segmentation Noise ONLY:** Phonetic leetspeak (`a→4, e→3, i→1, o→0, s→5, t→7`), intra-word punctuation/whitespace segmentation (`g.a.c.o.r`, `T e l e g r a m`), character transposition & repetition (`gacoorr`). Evaluated strictly as pure single-family slices (Suite 3A) alongside natural slices (Suites 3B & 3C). | Phase 6 Zero-Shot LOOFO evaluation ONLY. **Never seen during Stage-1 SSL or Stage-2 training.** |
 
 ### 3.4 Gate 3 Checklist (Stop Until All Pass)
 - [ ] `pytest tests/test_utf8_and_loofo.py` passes 100%:
@@ -208,7 +208,11 @@ Compute mean $\pm$ std across all 5 seeds on six diagnostic suites:
 
 1. **Natural Imbalanced Test (`ID`, `EN`, `Combined`):** Primary **MCC** and **PR-AUC**; secondary Macro-F1, Precision, Recall.
 2. **Zero-Shot Cross-Lingual / Cross-Scam Transfer:** `Train ID → Test EN` and `Train EN → Test ID` (MCC & PR-AUC).
-3. **Zero-Shot Orthogonal LOOFO:** Evaluate each held-out obfuscation family (`leetspeak`, `spacing_symbol`, `transposition`, plus `in-the-wild` natural obfuscated test slice) using **MCC**, **Attack Success Rate (ASR)**, and **Performance Drop Rate (PDR)** relative to clean test spam.
+3. **Obfuscation Robustness Suite (Strictly Separated Single-Family LOOFO vs. Compound `mixed`):**
+   To eliminate any partial family overlap between `Byte-JEPA` Cross-View pretraining and unseen LOOFO evaluation, report obfuscation robustness across **three explicitly separated sub-tables** (measuring **MCC**, **Attack Success Rate [ASR]**, and **Performance Drop Rate [PDR]** relative to clean test spam):
+   * **Suite 3A — Controlled Synthetic LOOFO (*Pure Single-Family*, 0% Pretraining Overlap):** Clean test spam perturbed by a single held-out morphological/segmentation generator (`leetspeak` only, `spacing_symbol` only, `transposition` only).
+   * **Suite 3B — In-the-Wild Single-Family Test Slice:** Natural test comments tagged with exactly one `obfuscation_family`, partitioned into **Seen Single-Family** (`homoglyph` only, `zero_width` only) vs. **Unseen Single-Family** (`leetspeak` only, `spacing_symbol` only).
+   * **Suite 3C — In-the-Wild Compound Obfuscation (`mixed`):** Separate table dedicated exclusively to multi-family natural spam (`obfuscation_family == "mixed"`), accompanied by error breakdowns across `obfuscation_components` (e.g., `"homoglyph+leetspeak"`, `"leetspeak+zero_width"`).
 4. **Bilingual Hard-Negative Suite:** Subgroup **False Positive Rate (FPR)** separately on `benign_unicode` (ID/EN) and `anti_judol` / `anti_scam` (ID/EN), alongside subword tokenizer diagnostics (**Subword Fertility** and **`[UNK]` Rate**).
 5. **Latent Geometry Audit (Frozen Encoders):** Frozen Linear Probe MCC, **RankMe**, paired Clean-vs-Unseen-Obfuscated Cosine Similarity, **Alignment & Uniformity** [Wang & Isola, 2020], and 2D UMAP projection (clean vs. obfuscated spam vs. benign Unicode).
 6. **Runtime Efficiency Profile:** Measure inference latency (ms/comment, p50 & p95) at `batch_size=1` and `batch_size=32` on both H100 GPU and CPU (verifying zero overhead vs. `ByT5-Encoder`).
@@ -218,11 +222,12 @@ Compute mean $\pm$ std across all 5 seeds on six diagnostic suites:
 * **Almost Stochastic Order (ASO)** (`deep-significance`, $\alpha = 0.05$, $\tau_{\text{ASO}} < 0.2$ strong stochastic dominance) across the 5 random seeds for MCC, LOOFO MCC, and Hard-Negative FPR.
 
 ### 6.3 Compliant Public Release (`scripts/export_dehydrated.py`)
-* Export `release/dehydrated_benchmark.csv` containing **strictly** `comment_id, video_id, lang, split, label, obfuscation_family, hard_neg_type`.
+* Export `release/dehydrated_benchmark.csv` containing **strictly** `comment_id, video_id, lang, split, label, obfuscation_family, obfuscation_components, hard_neg_type`.
 * Run automated compliance check verifying `text_raw`, `author_hash`, and all raw PII columns are absent before creating any public release tag.
 
 ### 6.4 Gate 6 Checklist (Paper-Ready Sign-Off)
 - [ ] All LaTeX/Markdown result tables and SVG/PDF figures generated directly from logged prediction files (zero hardcoded numbers).
+- [ ] Pure single-family LOOFO (Suites 3A & 3B) and compound `mixed` obfuscation (Suite 3C) are reported in separate tables without mixing.
 - [ ] McNemar $p$-values and ASO $\epsilon_{\min}$ values attached to every main claim.
 - [ ] `release/dehydrated_benchmark.csv` passes zero-`text_raw` compliance check.
 - [ ] Paper limitations section documents exact empirical coverage at 1024 bytes, cross-scam shift between ID and EN, and dehydrated link-rot mitigation.
