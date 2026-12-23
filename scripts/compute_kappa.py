@@ -2,9 +2,10 @@ import argparse
 import csv
 import json
 import math
+import random
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from sklearn.metrics import cohen_kappa_score
 
@@ -68,12 +69,52 @@ def safe_kappa(y_a: List[str], y_b: List[str]) -> Optional[float]:
     return round(score, 4)
 
 
+def bootstrap_kappa_ci(
+    y_a: List[str],
+    y_b: List[str],
+    n_boot: int = 1000,
+    seed: int = 42,
+) -> Optional[List[float]]:
+    n = len(y_a)
+    if n < 2:
+        return None
+    rng = random.Random(seed)
+    scores: List[float] = []
+    for _ in range(n_boot):
+        idxs = [rng.randrange(n) for _ in range(n)]
+        ba = [y_a[i] for i in idxs]
+        bb = [y_b[i] for i in idxs]
+        k = safe_kappa(ba, bb)
+        if k is not None:
+            scores.append(k)
+    if not scores:
+        return None
+    scores.sort()
+    lo = scores[max(0, int(0.025 * len(scores)))]
+    hi = scores[min(len(scores) - 1, int(0.975 * len(scores)))]
+    return [round(lo, 4), round(hi, 4)]
+
+
+def load_many_annotations(paths: Sequence[Path], lang_filter: Optional[str] = None) -> Tuple[Dict[str, Dict], List[str]]:
+    merged: Dict[str, Dict] = {}
+    all_warnings: List[str] = []
+    for p in paths:
+        if not p.exists():
+            raise FileNotFoundError(f"Annotation file not found: {p}")
+        rows, warns = load_annotations(p, lang_filter)
+        merged.update(rows)
+        all_warnings.extend(warns)
+    return merged, all_warnings
+
+
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Gate 2: Compute Cohen's kappa and export adjudication sheets.")
-    parser.add_argument("--annotator-a", type=Path, required=True)
-    parser.add_argument("--annotator-b", type=Path, required=True)
+    parser = argparse.ArgumentParser(description="Gate 2: Compute Cohen's kappa (with 95% bootstrap CI) and export adjudication sheets.")
+    parser.add_argument("--annotator-a", type=Path, nargs="+", required=True, help="One or more primary annotator CSVs (e.g. test + hard_neg).")
+    parser.add_argument("--annotator-b", type=Path, nargs="+", required=True, help="One or more blind second-annotator CSVs.")
     parser.add_argument("--output-dir", type=Path, default=Path("logs/kappa"))
     parser.add_argument("--min-kappa", type=float, default=0.80)
+    parser.add_argument("--n-boot", type=int, default=1000)
+    parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--lang", type=str, default=None, help="Optional filter for a single language (id or en).")
     parser.add_argument("--strict", action="store_true", help="Exit with code 1 if any language fails min-kappa.")
     return parser.parse_args()
@@ -81,13 +122,8 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    if not args.annotator_a.exists():
-        raise FileNotFoundError(f"Annotator A file not found: {args.annotator_a}")
-    if not args.annotator_b.exists():
-        raise FileNotFoundError(f"Annotator B file not found: {args.annotator_b}")
-
-    rows_a, warn_a = load_annotations(args.annotator_a, args.lang)
-    rows_b, warn_b = load_annotations(args.annotator_b, args.lang)
+    rows_a, warn_a = load_many_annotations(args.annotator_a, args.lang)
+    rows_b, warn_b = load_many_annotations(args.annotator_b, args.lang)
 
     overlap_ids = sorted(set(rows_a.keys()) & set(rows_b.keys()))
     if not overlap_ids:
@@ -111,6 +147,7 @@ def main() -> None:
         bin_b = [rb["label"] for _, rb in bin_pairs]
 
         kappa_bin = safe_kappa(bin_a, bin_b)
+        kappa_ci95 = bootstrap_kappa_ci(bin_a, bin_b, n_boot=args.n_boot, seed=args.seed)
         kappa_all = safe_kappa(all_a, all_b) if ("DROP" in all_a or "DROP" in all_b) else kappa_bin
 
         agree_bin = sum(1 for a, b in zip(bin_a, bin_b) if a == b)
@@ -153,6 +190,7 @@ def main() -> None:
             "binary_overlap": len(bin_pairs),
             "raw_agreement_pct": raw_agree_pct,
             "cohens_kappa_binary": kappa_bin,
+            "cohens_kappa_ci95": kappa_ci95,
             "cohens_kappa_with_drop": kappa_all,
             "confusion_matrix_ab": dict(cm),
             "disagreements_count": len(disagreements),
@@ -161,14 +199,14 @@ def main() -> None:
         }
         print(
             f"[KAPPA {lang.upper()}] n={len(bin_pairs)} | agree={raw_agree_pct}% "
-            f"| kappa={kappa_bin} | disagreements={len(disagreements)} | pass={passed}",
+            f"| kappa={kappa_bin} (95% CI: {kappa_ci95}) | disagreements={len(disagreements)} | pass={passed}",
             flush=True,
         )
 
     all_pass = bool(report_langs) and all(v["pass_gate2"] for v in report_langs.values())
     report = {
-        "annotator_a": str(args.annotator_a),
-        "annotator_b": str(args.annotator_b),
+        "annotator_a": [str(p) for p in args.annotator_a],
+        "annotator_b": [str(p) for p in args.annotator_b],
         "min_kappa": args.min_kappa,
         "overall_pass_gate2": all_pass,
         "rubric_warnings_a": warn_a[:50],
