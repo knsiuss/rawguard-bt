@@ -18,10 +18,10 @@ Rule-based text normalizers (NFKC, confusable mappings, regex sanitizers) fail a
 | Document | Scope |
 | :--- | :--- |
 | [`docs/RESEARCH_SCOPE.md`](docs/RESEARCH_SCOPE.md) | Locked problem framing (Rev 3, Bilingual ID/EN), RQs, SSL & cross-lingual ablation matrices, orthogonal LOOFO disjointness, and threats to validity. |
-| [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) | Complete 6-phase sequential methodology & strict **Gate 1–Gate 6** execution blueprint (exact equations, H100 hyperparameters, ablations, and zero-skip checklists). |
+| [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) | Complete 6-phase sequential methodology & strict **Gate 1–Gate 6** execution blueprint (exact equations, H100 hyperparameters, ~10.8k labeling budget, ablations, and zero-skip checklists). |
 | [`docs/SOTA_GAP_AUDIT.md`](docs/SOTA_GAP_AUDIT.md) | Full 2015–December 2026 SOTA literature audit, 24-work synthesis matrix, 6-dimension gap matrix, reviewer defense playbook, 4 vector SVG figures, and 214 verified references. |
 | [`docs/ANNOTATION_RUBRIC.md`](docs/ANNOTATION_RUBRIC.md) | Strict Text-Only Rule, bilingual (`id`/`en`) Label `1` vs `0` definitions, Hard-Negative criteria, edge-case decision matrix, and Cohen's $\kappa \ge 0.80$ protocol. |
-| [`docs/DATA_GOVERNANCE_AND_HARVESTING.md`](docs/DATA_GOVERNANCE_AND_HARVESTING.md) | Target raw corpus funnel (300k–350k), wave stopping criteria, per-video cap rationale, Partition Lock before mining, YouTube API ToS & UU PDP compliance, and Dehydrated ID-only release policy. |
+| [`docs/DATA_GOVERNANCE_AND_HARVESTING.md`](docs/DATA_GOVERNANCE_AND_HARVESTING.md) | Target raw corpus funnel (300k–350k), ~160k–180k unlabeled SSL pool vs ~10.8k labeled budget, wave stopping criteria, per-video cap rationale, Partition Lock before mining, YouTube API ToS & UU PDP compliance, and Dehydrated ID-only release policy. |
 
 ## Repository Structure
 
@@ -32,7 +32,7 @@ rawguard-bt/
 │   ├── METHODOLOGY.md                      # 6-phase gated methodology & execution blueprint
 │   ├── SOTA_GAP_AUDIT.md                   # Full SOTA audit (2015–Dec 2026) & 214 refs
 │   ├── ANNOTATION_RUBRIC.md                # Bilingual operational definitions & kappa protocol
-│   ├── DATA_GOVERNANCE_AND_HARVESTING.md   # Raw funnel, stopping criteria, ToS & dehydrated policy
+│   ├── DATA_GOVERNANCE_AND_HARVESTING.md   # Raw funnel, ~10.8k labeling budget, ToS & dehydrated policy
 │   └── assets/
 │       ├── fig1_byte_jepa_venn.svg
 │       ├── fig2_normalizer_failure_and_iid_gap.svg

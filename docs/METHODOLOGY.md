@@ -62,19 +62,19 @@ Execute these four operations **in exact order**:
    * Near-duplicate dedup via **MinHash LSH** (4-char shingles, `num_perm=64`, Jaccard threshold `0.85`).
 3. **Partition Lock (STRICTLY BEFORE ANY MINING OR LABELING):**
    * For each language independently (`id`, `en`):
-     1. Sort unique records by `published_at`. Reserve the newest temporal tail (~15% of unique comments) as the candidate **`Holdout Test Pool`**.
+     1. Sort unique records by `published_at`. Reserve the newest temporal tail (~15% of unique comments) as the candidate **`Holdout Test Pool`** (excluded from Stage-1 SSL pretraining to prevent test contamination and author leakage).
      2. Collect every `author_hash` appearing in the `Holdout Test Pool` and **purge all records by those authors from the `Train Pool`** (guaranteeing strict author-disjointness + temporal separation).
      3. Draw **`Test Set` (1,500 ID + 1,500 EN)** via pure uniform random sampling from `Holdout Test Pool` (**0% filtering, 100% natural class imbalance**).
-     4. Split remaining `Train Pool` into **`SSL Unlabeled Corpus`** (all remaining clean unique comments, ~80k–100k/lang) and **`Train/Val Candidate Pool`** (using `GroupStratifiedKFold` on `author_hash` so `Val` is also author-disjoint from `Train`).
+     4. Split remaining `Train Pool` into **`SSL Unlabeled Corpus`** (all remaining clean unique comments, ~160k–180k combined across `id` + `en`, 0 labels required) and **`Train/Val Candidate Pool`** (using `GroupStratifiedKFold` on `author_hash` so `Val` is also author-disjoint from `Train`).
 4. **Multi-Signal Candidate Mining (Strictly Inside `Train/Val Pool` Only):**
-   * Sample candidates for human annotation using 4 parallel signals (loose lexical patterns, UTF-8/Unicode anomalies, funnel/redirect cues, and pure uniform random baseline) to yield:
-     * **Train + Val Labeled Target:** `3,500 ID + 3,500 EN` (`7,000` total; ~20%–25% spam density for strong supervision while preserving organic diversity).
+   * Sample candidates for human annotation using 4 parallel signals (loose lexical patterns, UTF-8/Unicode anomalies, funnel/redirect cues, and pure uniform random baseline) to yield **~5,400 labeled comments per language (~10,800 total; ~5k ID + ~5k EN combined labels, not 5k spam alone)**:
+     * **Train + Val Labeled Target:** `3,500 ID + 3,500 EN` (`7,000` total; ~20%–25% spam density for strong supervision while preserving organic diversity; optional *Gold Compact* floor: `2,000 ID + 2,000 EN`).
      * **Hard-Negative Suite Target:** `400 ID + 400 EN` (`800` total = 200 `benign_unicode` + 200 `anti_judol`/`anti_scam` per language, drawn strictly from `Holdout Test Pool` / disjoint authors).
 
 ### 2.2 Human Verification & Cohen's $\kappa$ Audit (`scripts/compute_kappa.py`)
 1. Export annotation sheets containing **only `comment_id`, `lang`, and `text_raw`** (enforcing the **Golden Text-Only Rule** from `docs/ANNOTATION_RUBRIC.md` v1.1).
 2. Annotate `Test Set` (3,000) and `Hard-Negative Suite` (800) with **100% human verification** plus diagnostic tags (`obfuscation_family` following strict single-family exclusivity, `obfuscation_components` for `mixed`, and `hard_neg_type`).
-3. Perform **blind dual annotation** on **300–500 stratified samples per language** from `Test + Hard Negatives`. Compute Cohen's $\kappa$; resolve all disagreements via adjudication and version any new edge case into `docs/ANNOTATION_RUBRIC.md`.
+3. Perform **blind dual annotation** by the second annotator on **300–500 stratified samples per language** (a subset drawn *from* the 3,800 `Test + Hard Negatives` items, not additional rows). Compute Cohen's $\kappa$; resolve all disagreements via adjudication and version any new edge case into `docs/ANNOTATION_RUBRIC.md`.
 
 ### 2.3 Gate 2 Checklist (Stop Until All Pass)
 - [ ] Automated assertion passes: `len(train_authors & val_authors) == 0` and `len((train_authors | val_authors) & test_authors) == 0`.
@@ -160,7 +160,7 @@ $$\text{RankMe}(H) = \exp\left(-\sum_{k=1}^{r} p_k \log(p_k + 10^{-7})\right)$$
 ### 4.4 H100 Pretraining Hyperparameters (Shared Across All SSL Runs)
 * **Precision & Attention:** `bfloat16` mixed precision + PyTorch SDPA / Flash Attention.
 * **Optimizer:** `AdamW` ($\beta_1=0.9, \beta_2=0.95$, weight decay `0.05`), cosine LR schedule with 5% linear warmup, peak LR `1e-4` (predictor `3e-4`), gradient clipping `1.0`.
-* **Batch & Epochs:** Effective batch size `256` (dynamic length-bucketed micro-batches + grad accumulation), `5–10` epochs over ~180k–200k bilingual unlabeled comments.
+* **Batch & Epochs:** Effective batch size `256` (dynamic length-bucketed micro-batches + grad accumulation), `5–10` epochs over ~160k–180k bilingual unlabeled comments.
 
 ### 4.5 Gate 4 Checklist (Stop Until All Pass)
 - [ ] All 7 SSL/ablation checkpoints saved under `checkpoints/ssl/<run_id>/`.

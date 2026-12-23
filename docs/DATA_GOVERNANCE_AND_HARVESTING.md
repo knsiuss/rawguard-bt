@@ -49,7 +49,7 @@ Harvesting executes in **2–3 incremental waves** rather than guessing volume u
 
 ---
 
-## 3. Anti-Leakage Partition Lock & Multi-Signal Candidate Mining
+## 3. Anti-Leakage Partition Lock, Labeling Budget & Multi-Signal Candidate Mining
 
 ### Strict Pipeline Order (Zero-Leakage Invariant)
 
@@ -58,7 +58,19 @@ Harvesting executes in **2–3 incremental waves** rather than guessing volume u
 | **1. Multi-Wave Raw Pull** | Fetch comments across non-overlapping `video_id` waves (`ID` & `US`) with per-video ceiling caps and cumulative stopping caps. | **0% keyword filtering** at crawl time; preserves natural comment stream and unseen Unicode obfuscations. |
 | **2. Global Deduplication** | Exact deduplication (`comment_id`, `text_raw`) + MinHash LSH near-duplicate filtering (`threshold=0.85`). | Prevents identical bot templates from inflating spam counts or leaking across splits. |
 | **3. Partition Lock (Before Mining)** | Split deduplicated pool into **`Train Pool`** and **`Holdout Test Pool`** using **author-disjoint grouping (`author_hash`)** + **temporal holdout (`published_at`)** (newest window reserved for Test). | Guarantees 0% author leakage and preserves a **100% natural, unfiltered Test distribution**. |
-| **4. Dual Usage of `Train Pool`** | **(a) Unlabeled SSL Corpus:** Feed entire remaining `Train Pool` into `Byte-JEPA` pretraining.<br>**(b) Supervised Fine-Tuning Pool:** Run **multi-signal candidate mining** strictly inside `Train Pool` prior to human verification. | Unlabeled SSL gets massive scale; supervised training gets rich positive & hard-negative coverage without biasing Test. |
+| **4. Dual Usage of `Train Pool`** | **(a) Unlabeled SSL Corpus:** Feed entire remaining `Train Pool` (excluding `Holdout Test Pool` and deduplicated drops, ~160k–180k comments) into `Byte-JEPA` pretraining.<br>**(b) Supervised Fine-Tuning Pool:** Run **multi-signal candidate mining** strictly inside `Train Pool` prior to human verification. | Unlabeled SSL gets massive scale; supervised training gets rich positive & hard-negative coverage without biasing Test. |
+
+### Labeled Budget & Two-Annotator Audit Allocation
+
+Not all 300k–350k raw comments are labeled (~95% remain unlabeled for Stage-1 `Byte-JEPA` pretraining). The standard bilingual labeling budget is **~5,400 labeled comments per language** (**10,800 total**, i.e., **~5k ID + ~5k EN** combined across `1` and `0`—not 5k spam alone):
+
+| Partition | Indonesian (`ID`) | English (`EN`) | Total | Labeling Scope & Owner |
+| :--- | :---: | :---: | :---: | :--- |
+| **Train + Val** | 3,500 | 3,500 | **7,000** | Primary annotator (~20%–25% spam density; optional *Gold Compact* floor: 2,000/lang = 4,000 total). |
+| **Natural Test Set** | 1,500 | 1,500 | **3,000** | Primary annotator (100% human-verified, unfiltered natural imbalance). |
+| **Hard-Negative Suite** | 400 | 400 | **800** | Primary annotator (200 `benign_unicode` + 200 `anti_judol`/`anti_scam` per language). |
+| **Total Labeled** | **5,400** | **5,400** | **10,800** | **~5k ID + ~5k EN** combined labels. |
+| **Blind $\kappa$ Audit Subset** *(overlap inside Test + HN)* | 300 | 300 | **600** | **Second annotator** (blind dual-label on a stratified subset of the 3,800 Test+HN items—not extra rows). |
 
 ### Multi-Signal Candidate Mining (Strictly Inside `Train Pool` Only)
 
