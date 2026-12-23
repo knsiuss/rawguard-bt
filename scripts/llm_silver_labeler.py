@@ -53,7 +53,13 @@ Respond strictly with a single JSON object using these keys:
   "hard_neg_type": "" | "none" | "benign_unicode" | "anti_judol" | "anti_scam"
 }"""
 
-PROMPT_SHA256 = hashlib.sha256(SYSTEM_PROMPT.encode("utf-8")).hexdigest()[:16]
+BATCH_SYSTEM_PROMPT = SYSTEM_PROMPT + """
+
+When given a JSON array of items [{"comment_id": "...", "lang": "...", "text_raw": "..."}], respond strictly with a JSON object:
+{"items": [{"comment_id": "...", "rationale": "...", "label": "0"|"1"|"DROP", "confidence": 0.0-1.0, "obfuscation_family": "...", "obfuscation_components": "...", "hard_neg_type": "..."}]}
+Include every input comment_id exactly once."""
+
+PROMPT_SHA256 = hashlib.sha256(BATCH_SYSTEM_PROMPT.encode("utf-8")).hexdigest()[:16]
 
 ANTI_DISCOURSE_RE = re.compile(
     r"\b(?:jangan\s+percaya|awas\s+(?:penipu|judol|scam)|lapor(?:kan)?|berantas|blokir|scammer|100%\s+scam|ignore\s+all|fake\s+bot|bot\s+judol|nice\s+try)\b",
@@ -95,10 +101,33 @@ def extract_json_obj(raw_text: str) -> Dict:
     return json.loads(cleaned)
 
 
-def call_gemini(model: str, api_key: str, user_prompt: str) -> Dict:
+def normalize_llm_item(parsed: Dict) -> Dict:
+    lbl = str(parsed.get("label", "0")).strip().upper()
+    if lbl not in {"0", "1", "DROP"}:
+        lbl = "0"
+    obf_fam = str(parsed.get("obfuscation_family", "clean")).strip()
+    if obf_fam not in {"clean", "homoglyph", "zero_width", "leetspeak", "spacing_symbol", "mixed"}:
+        obf_fam = "clean"
+    conf = float(parsed.get("confidence", 0.5))
+    conf = max(0.0, min(1.0, conf))
+    hn = str(parsed.get("hard_neg_type", "")).strip()
+    if lbl != "0" or hn not in {"", "none", "benign_unicode", "anti_judol", "anti_scam"}:
+        hn = ""
+    comp = str(parsed.get("obfuscation_components", "")).strip() if obf_fam == "mixed" else ""
+    return {
+        "label": lbl,
+        "confidence": conf,
+        "rationale": str(parsed.get("rationale", "")).strip(),
+        "obfuscation_family": obf_fam,
+        "obfuscation_components": comp,
+        "hard_neg_type": hn,
+    }
+
+
+def call_gemini(model: str, api_key: str, user_prompt: str, system_prompt: str = SYSTEM_PROMPT) -> Dict:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
     payload = {
-        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "systemInstruction": {"parts": [{"text": system_prompt}]},
         "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
         "generationConfig": {"temperature": 0.0, "responseMimeType": "application/json"},
     }
@@ -108,20 +137,26 @@ def call_gemini(model: str, api_key: str, user_prompt: str) -> Dict:
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=60) as resp:
+    with urllib.request.urlopen(req, timeout=90) as resp:
         data = json.loads(resp.read().decode("utf-8"))
     text = data["candidates"][0]["content"]["parts"][0]["text"]
     return extract_json_obj(text)
 
 
-def call_openai_compatible(model: str, api_key: str, base_url: str, user_prompt: str) -> Dict:
+def call_openai_compatible(
+    model: str,
+    api_key: str,
+    base_url: str,
+    user_prompt: str,
+    system_prompt: str = SYSTEM_PROMPT,
+) -> Dict:
     url = f"{base_url.rstrip('/')}/chat/completions"
     payload = {
         "model": model,
         "temperature": 0.0,
         "response_format": {"type": "json_object"},
         "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
         ],
     }
@@ -134,7 +169,7 @@ def call_openai_compatible(model: str, api_key: str, base_url: str, user_prompt:
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=60) as resp:
+    with urllib.request.urlopen(req, timeout=90) as resp:
         data = json.loads(resp.read().decode("utf-8"))
     text = data["choices"][0]["message"]["content"]
     return extract_json_obj(text)
@@ -157,32 +192,70 @@ def call_llm_with_retry(
                 parsed = call_gemini(model, api_key, user_prompt)
             else:
                 parsed = call_openai_compatible(model, api_key, base_url, user_prompt)
-            lbl = str(parsed.get("label", "0")).strip().upper()
-            if lbl not in {"0", "1", "DROP"}:
-                lbl = "0"
-            obf_fam = str(parsed.get("obfuscation_family", "clean")).strip()
-            if obf_fam not in {"clean", "homoglyph", "zero_width", "leetspeak", "spacing_symbol", "mixed"}:
-                obf_fam = "clean"
-            conf = float(parsed.get("confidence", 0.5))
-            conf = max(0.0, min(1.0, conf))
-            hn = str(parsed.get("hard_neg_type", "")).strip()
-            if lbl != "0" or hn not in {"", "none", "benign_unicode", "anti_judol", "anti_scam"}:
-                hn = ""
-            comp = str(parsed.get("obfuscation_components", "")).strip() if obf_fam == "mixed" else ""
-            return {
-                "label": lbl,
-                "confidence": conf,
-                "rationale": str(parsed.get("rationale", "")).strip(),
-                "obfuscation_family": obf_fam,
-                "obfuscation_components": comp,
-                "hard_neg_type": hn,
-            }
+            return normalize_llm_item(parsed)
         except (urllib.error.HTTPError, urllib.error.URLError, json.JSONDecodeError, KeyError, IndexError) as exc:
             if attempt == max_retries - 1:
                 raise RuntimeError(f"LLM API failed after {max_retries} attempts: {exc}") from exc
             time.sleep(delay)
             delay *= 2.0
     raise RuntimeError("Unreachable")
+
+
+def call_llm_batch(
+    provider: str,
+    model: str,
+    api_key: str,
+    base_url: str,
+    batch_rows: List[Dict],
+    default_lang: str,
+    max_retries: int = 3,
+) -> Dict[str, Dict]:
+    if len(batch_rows) == 1:
+        r = batch_rows[0]
+        return {
+            r["comment_id"]: call_llm_with_retry(
+                provider, model, api_key, base_url, (r.get("lang") or default_lang).strip(), r["text_raw"]
+            )
+        }
+
+    payload_items = [
+        {"comment_id": r["comment_id"], "lang": (r.get("lang") or default_lang).strip(), "text_raw": r["text_raw"]}
+        for r in batch_rows
+    ]
+    user_prompt = json.dumps(payload_items, ensure_ascii=False)
+    delay = 2.0
+    for attempt in range(max_retries):
+        try:
+            if provider == "gemini":
+                parsed = call_gemini(model, api_key, user_prompt, system_prompt=BATCH_SYSTEM_PROMPT)
+            else:
+                parsed = call_openai_compatible(model, api_key, base_url, user_prompt, system_prompt=BATCH_SYSTEM_PROMPT)
+            raw_items = parsed.get("items") if isinstance(parsed, dict) else None
+            if not isinstance(raw_items, list):
+                raise ValueError("Missing 'items' list in batch JSON response")
+            out: Dict[str, Dict] = {}
+            for item in raw_items:
+                cid = str(item.get("comment_id", "")).strip()
+                if cid:
+                    out[cid] = normalize_llm_item(item)
+            for r in batch_rows:
+                if r["comment_id"] not in out:
+                    out[r["comment_id"]] = call_llm_with_retry(
+                        provider, model, api_key, base_url, (r.get("lang") or default_lang).strip(), r["text_raw"]
+                    )
+            return out
+        except (urllib.error.HTTPError, urllib.error.URLError, json.JSONDecodeError, KeyError, IndexError, ValueError):
+            if attempt == max_retries - 1:
+                break
+            time.sleep(delay)
+            delay *= 2.0
+
+    return {
+        r["comment_id"]: call_llm_with_retry(
+            provider, model, api_key, base_url, (r.get("lang") or default_lang).strip(), r["text_raw"]
+        )
+        for r in batch_rows
+    }
 
 
 def load_existing_audit_log(path: Path) -> Dict[str, Dict]:
@@ -207,6 +280,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--model", type=str, default=None, help="Default: gemini-2.5-flash or gpt-4o-mini")
     parser.add_argument("--second-model", type=str, default=None, help="Optional second LLM as Rater 2 instead of rule rater.")
     parser.add_argument("--confidence-threshold", type=float, default=0.85)
+    parser.add_argument("--batch-size", type=int, default=20, help="Comments per API call (20 = ~10x faster & cheaper).")
     parser.add_argument("--max-rows", type=int, default=None)
     parser.add_argument("--sleep", type=float, default=0.1)
     parser.add_argument(
@@ -249,58 +323,66 @@ def main() -> None:
     audit_log_path = args.output_dir / f"llm_audit_log_{lang}.jsonl"
     existing_logs = load_existing_audit_log(audit_log_path)
 
+    pending = [r for r in rows if r["comment_id"] not in existing_logs]
     print(
-        f"[SILVER START] file={args.input.name} | rows={len(rows):,} | already_logged={len(existing_logs):,} "
-        f"| provider={args.provider} | model={model} | conf_thr={args.confidence_threshold}",
+        f"[SILVER START] file={args.input.name} | rows={len(rows):,} | pending={len(pending):,} "
+        f"| provider={args.provider} | model={model} | batch_size={args.batch_size} | conf_thr={args.confidence_threshold}",
         flush=True,
     )
 
+    processed_total = len(rows) - len(pending)
     with audit_log_path.open("a", encoding="utf-8") as log_f:
-        for idx, row in enumerate(rows, start=1):
-            cid = row["comment_id"]
-            if cid in existing_logs:
-                continue
+        for b_start in range(0, len(pending), max(1, args.batch_size)):
+            batch = pending[b_start : b_start + max(1, args.batch_size)]
+            r1_map = call_llm_batch(args.provider, model, api_key, base_url, batch, lang)
+            r2_map = (
+                call_llm_batch(args.provider, args.second_model, api_key, base_url, batch, lang)
+                if args.second_model
+                else {}
+            )
 
-            text_raw = row["text_raw"]
-            row_lang = (row.get("lang") or lang).strip()
+            for row in batch:
+                cid = row["comment_id"]
+                text_raw = row["text_raw"]
+                row_lang = (row.get("lang") or lang).strip()
+                r1 = r1_map[cid]
 
-            r1 = call_llm_with_retry(args.provider, model, api_key, base_url, row_lang, text_raw)
-            if args.second_model:
-                r2_res = call_llm_with_retry(args.provider, args.second_model, api_key, base_url, row_lang, text_raw)
-                r2_label = r2_res["label"]
-                r2_reason = f"llm2:{args.second_model}:{r2_res['confidence']:.2f}"
-            else:
-                r2_label, r2_reason = catalog_rule_rater(text_raw, row_lang)
+                if args.second_model:
+                    r2_res = r2_map[cid]
+                    r2_label = r2_res["label"]
+                    r2_reason = f"llm2:{args.second_model}:{r2_res['confidence']:.2f}"
+                else:
+                    r2_label, r2_reason = catalog_rule_rater(text_raw, row_lang)
 
-            agreed = (r1["label"] == r2_label) and (r1["confidence"] >= args.confidence_threshold)
-            route = "silver_agreed" if agreed else "human_review_queue"
+                agreed = (r1["label"] == r2_label) and (r1["confidence"] >= args.confidence_threshold)
+                route = "silver_agreed" if agreed else "human_review_queue"
 
-            entry = {
-                "comment_id": cid,
-                "lang": row_lang,
-                "text_raw": text_raw,
-                "provider": args.provider,
-                "model": model,
-                "second_rater": args.second_model or "catalog_rule_rater",
-                "prompt_version": PROMPT_VERSION,
-                "prompt_sha256": PROMPT_SHA256,
-                "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-                "rater1": r1,
-                "rater2_label": r2_label,
-                "rater2_reason": r2_reason,
-                "route": route,
-            }
-            log_f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+                entry = {
+                    "comment_id": cid,
+                    "lang": row_lang,
+                    "text_raw": text_raw,
+                    "provider": args.provider,
+                    "model": model,
+                    "second_rater": args.second_model or "catalog_rule_rater",
+                    "prompt_version": PROMPT_VERSION,
+                    "prompt_sha256": PROMPT_SHA256,
+                    "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+                    "rater1": r1,
+                    "rater2_label": r2_label,
+                    "rater2_reason": r2_reason,
+                    "route": route,
+                }
+                log_f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+                existing_logs[cid] = entry
+                processed_total += 1
+
             log_f.flush()
-            existing_logs[cid] = entry
-
-            if idx % 50 == 0 or idx == len(rows):
-                agreed_cnt = sum(1 for v in existing_logs.values() if v["route"] == "silver_agreed")
-                print(
-                    f"[SILVER {row_lang.upper()}] {idx:,}/{len(rows):,} | silver_agreed={agreed_cnt:,} "
-                    f"| human_queue={len(existing_logs) - agreed_cnt:,}",
-                    flush=True,
-                )
+            agreed_cnt = sum(1 for v in existing_logs.values() if v["route"] == "silver_agreed")
+            print(
+                f"[SILVER {lang.upper()}] {processed_total:,}/{len(rows):,} | silver_agreed={agreed_cnt:,} "
+                f"| human_queue={len(existing_logs) - agreed_cnt:,}",
+                flush=True,
+            )
             if args.sleep > 0:
                 time.sleep(args.sleep)
 
