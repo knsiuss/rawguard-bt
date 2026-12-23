@@ -143,6 +143,13 @@ def main() -> None:
     with args.videos.open("r", encoding="utf-8") as f:
         video_rows = list(csv.DictReader(f))
 
+    print(
+        f"[START] videos={len(video_rows)} | completed={len(completed_videos)} "
+        f"| region={args.region} | target_raw={args.target_raw:,} | max_quota={args.max_quota:,} "
+        f"| lang_counts={lang_counts}",
+        flush=True,
+    )
+
     with args.output.open("a", encoding="utf-8") as out_f:
         for row in video_rows:
             region = row.get("region", "ID").strip()
@@ -155,7 +162,7 @@ def main() -> None:
             if lang_counts.get(lang, 0) >= args.target_raw:
                 continue
             if quota_counter[0] >= args.max_quota:
-                print(f"[STOP] Quota cap ({args.max_quota}) reached.")
+                print(f"[STOP] Quota cap ({args.max_quota}) reached.", flush=True)
                 break
 
             meta = {
@@ -218,6 +225,12 @@ def main() -> None:
                     out_f.flush()
                     total_saved += len(batch)
                     lang_counts[lang] = lang_counts.get(lang, 0) + len(batch)
+                    print(
+                        f"[PAGE] {region}/{video_id} p{pages_fetched}/{args.max_pages_per_video} "
+                        f"(+{len(batch)}) | {lang}={lang_counts[lang]:,}/{args.target_raw:,} "
+                        f"| quota={quota_counter[0]}/{args.max_quota}",
+                        flush=True,
+                    )
 
                     next_page_token = resp.get("nextPageToken")
                     state["page_tokens"][video_id] = next_page_token
@@ -231,7 +244,10 @@ def main() -> None:
                         break
                     save_state(args.state, state)
 
-                print(f"[DONE] {region}/{video_id} ({meta['category']}): {pages_fetched}p | {lang}={lang_counts[lang]} | quota={quota_counter[0]}")
+                print(
+                    f"[DONE] {region}/{video_id} ({meta['category']}): {pages_fetched}p | {lang}={lang_counts[lang]} | quota={quota_counter[0]}",
+                    flush=True,
+                )
             except HttpError as err:
                 if err.resp.status == 403 and "commentsDisabled" in str(err):
                     completed_videos.add(video_id)
@@ -239,13 +255,13 @@ def main() -> None:
                     save_state(args.state, state)
                 elif err.resp.status == 403 and "quotaExceeded" in str(err):
                     save_state(args.state, state)
-                    print("[STOP] YouTube API daily quota exceeded.")
+                    print("[STOP] YouTube API daily quota exceeded.", flush=True)
                     break
                 else:
-                    print(f"[ERROR] {video_id}: HTTP {err.resp.status}")
+                    print(f"[ERROR] {video_id}: HTTP {err.resp.status}", flush=True)
                     save_state(args.state, state)
 
-    print(f"Finished. +{total_saved} new comments | Totals={lang_counts} | Quota used={quota_counter[0]}")
+    print(f"Finished. +{total_saved} new comments | Totals={lang_counts} | Quota used={quota_counter[0]}", flush=True)
 
 
 if __name__ == "__main__":

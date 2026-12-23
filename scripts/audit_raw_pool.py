@@ -80,18 +80,23 @@ def audit_language(records: List[Dict], lang: str, lsh_threshold: float, args: a
         text = rec.get("text_raw", "")
         if is_empty_or_invisible(text):
             empty_dropped += 1
-            continue
-        if text in seen_texts:
+        elif text in seen_texts:
             exact_dups += 1
-            continue
-        seen_texts.add(text)
+        else:
+            seen_texts.add(text)
+            mh = build_minhash(text)
+            if lsh.query(mh):
+                near_dups += 1
+            else:
+                lsh.insert(f"{lang}_{idx}", mh)
+                unique_records.append(rec)
 
-        mh = build_minhash(text)
-        if lsh.query(mh):
-            near_dups += 1
-            continue
-        lsh.insert(f"{lang}_{idx}", mh)
-        unique_records.append(rec)
+        if (idx + 1) % 10000 == 0 or (idx + 1) == raw_total:
+            print(
+                f"[AUDIT {lang.upper()}] {idx + 1:,}/{raw_total:,} processed "
+                f"| unique={len(unique_records):,} | exact_dup={exact_dups:,} | near_dup={near_dups:,}",
+                flush=True,
+            )
 
     lex_re = LEXICAL_PATTERNS.get(lang, LEXICAL_PATTERNS["en"])
     video_counts = Counter(r["video_id"] for r in unique_records)
@@ -188,6 +193,7 @@ def main() -> None:
     if not args.input.exists():
         raise FileNotFoundError(f"Raw pool not found: {args.input}")
 
+    print(f"[LOAD] Reading {args.input}...", flush=True)
     by_lang: Dict[str, List[Dict]] = defaultdict(list)
     with args.input.open("r", encoding="utf-8") as f:
         for line in f:
@@ -196,6 +202,9 @@ def main() -> None:
                 continue
             rec = json.loads(line)
             by_lang[rec.get("lang", "unknown")].append(rec)
+
+    loaded_summary = ", ".join(f"{k}={len(v):,}" for k, v in sorted(by_lang.items()))
+    print(f"[LOAD] Loaded {sum(len(v) for v in by_lang.values()):,} records: {loaded_summary}", flush=True)
 
     report = {lang: audit_language(recs, lang, args.lsh_threshold, args) for lang, recs in sorted(by_lang.items())}
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -208,9 +217,10 @@ def main() -> None:
             f"({stats['retention_pct']}%) | spam_cand={stats['estimated_unique_spam_candidates']:,} "
             f"| benign_uni={stats['estimated_benign_unicode_candidates']:,} "
             f"| p99={b_all.get('p99', 0):.0f}B (<=1024B: {b_all.get('pct_le_1024', 0)}%) "
-            f"| verdict={stats['verdict']}"
+            f"| verdict={stats['verdict']}",
+            flush=True,
         )
-    print(f"Saved full audit report to {args.output}")
+    print(f"Saved full audit report to {args.output}", flush=True)
 
 
 if __name__ == "__main__":
