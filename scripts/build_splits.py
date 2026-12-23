@@ -2,29 +2,91 @@ import argparse
 import csv
 import json
 import random
+import re
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Dict, List, Sequence, Set, Tuple
 
-from datasketch import MinHashLSH
-from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold
+YT_REPLY_ZW_PREFIX_RE = re.compile(r"^\u200b@\S+\s*")
+INVISIBLE_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]")
+INVISIBLE_CHECK_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff\u00ad]")
+MATH_ALPHANUM_RE = re.compile(r"[\U0001d400-\U0001d7ff]")
+FULLWIDTH_RE = re.compile(r"[\uff01-\uff5e]")
+CIRCLED_ENCLOSED_RE = re.compile(r"[\u2460-\u24ff\U0001f100-\U0001f1ff]")
+COMBINING_MARKS_RE = re.compile(r"[\u0300-\u036f\u20dd-\u20e4]")
+CYRILLIC_GREEK_RE = re.compile(r"[\u0400-\u04ff\u0370-\u03ff]")
+NON_LATIN_SCRIPT_RE = re.compile(
+    r"[\u0400-\u04ff\u0370-\u03ff\u0600-\u06ff\u0900-\u097f\u0e00-\u0e7f\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]"
+)
+KAOMOJI_RE = re.compile(r"[╯°□︵┻━ಠ_シツノつ]")
 
-try:
-    from scripts.audit_raw_pool import (
-        LEXICAL_PATTERNS,
-        REDIRECT_RE,
-        build_minhash,
-        has_unicode_obfuscation_signal,
-        is_empty_or_invisible,
+SPACED_RE = re.compile(r"(?:\b[A-Za-z0-9]{1,3}\s+){3,}[A-Za-z0-9]{1,3}\b")
+DOTTED_RE = re.compile(r"\b(?:[A-Za-z0-9][.\-_/*]){3,}[A-Za-z0-9]\b")
+
+ID_EXTRA_LEX_RE = re.compile(
+    r"\b(?:judi|judol|slot|gacor|maxwin|togel|scatter|zeus|petir|rungkad|rungkat|boncos|depo|wd|jepe|rtp|pola|mahjong\s*ways|link\s*alternatif)\b",
+    re.IGNORECASE,
+)
+BRAND_DIGITS_RE = re.compile(
+    r"\b[A-Za-z]{3,12}(?:77|88|99|123|128|138|168|188|303|365|777|888|4d)\b",
+    re.IGNORECASE,
+)
+HN_DISCOURSE_RE = {
+    "id": re.compile(
+        r"\b(?:judi|judol|slot|gacor|rungkad|penipu|scam|bot|mahjong|zeus|hero|buff|skin|diamond|maxwin|togel|depo)\b",
+        re.IGNORECASE,
+    ),
+    "en": re.compile(
+        r"\b(?:scam|bot|crypto|whatsapp|telegram|giveaway|phishing|fraud|impersonat\w*|casino|bitcoin|forex|hero|buff|skin|diamond|zeus|mahjong)\b",
+        re.IGNORECASE,
+    ),
+}
+
+
+LEXICAL_PATTERNS = {
+    "id": re.compile(
+        r"\b(sl[o0]t|g[a4]c[o0]r|m[a4]xw[i1]n|jud[o0]l|t[o0]g[e3]l|sc[a4]tt[e3]r|z[e3]us|p[o0]l[a4]\s*rtp|wd\s*l[a4]nc[a4]r|jp\s*p[a4]us|b[o0]n[u]s\s*n[e3]w\s*m[e3]mb[e3]r)\b",
+        re.IGNORECASE,
+    ),
+    "en": re.compile(
+        r"\b(wh[a4]ts[a4]pp|t[e3]l[e3]gr[a4]m|pr[o0]f\.|m[e3]nt[o0]r|rec[o0]v[e3]r(?:y|ed)?\s+(?:my|funds|crypto)|g[i1]v[e3][a4]w[a4]y|cl[a4][i1]m\s+\d+%?\s*b[o0]nus|c[a4]s[i1]n[o0]|f[o0]r[e3]x|cr[y1]pt[o0]\s+(?:adv[i1]s[o0]r|tr[a4]d[e3]r))\b",
+        re.IGNORECASE,
+    ),
+}
+REDIRECT_RE = re.compile(
+    r"(cek\s*(?:bio|profil)|klik\s*profil|cari\s*di\s*g[ou]g[e]?l|dm\s*(?:me|now)|text\s*me\s*on|reach\s*out\s*on|t\.me/|wa\.me/|\+\d{1,3}[\s.-]?\d{3})",
+    re.IGNORECASE,
+)
+
+
+def is_empty_or_invisible(text: str) -> bool:
+    return len(INVISIBLE_RE.sub("", text).strip()) == 0
+
+
+def has_catalog_unicode_obfuscation(text: str) -> bool:
+    text_no_reply = YT_REPLY_ZW_PREFIX_RE.sub("", text)
+    has_latin = bool(re.search(r"[A-Za-z]", text))
+    return (
+        bool(MATH_ALPHANUM_RE.search(text))
+        or bool(FULLWIDTH_RE.search(text))
+        or bool(CIRCLED_ENCLOSED_RE.search(text))
+        or bool(COMBINING_MARKS_RE.search(text))
+        or bool(INVISIBLE_CHECK_RE.search(text_no_reply))
+        or (has_latin and bool(CYRILLIC_GREEK_RE.search(text)))
     )
-except ImportError:
-    from audit_raw_pool import (
-        LEXICAL_PATTERNS,
-        REDIRECT_RE,
-        build_minhash,
-        has_unicode_obfuscation_signal,
-        is_empty_or_invisible,
-    )
+
+
+def has_structural_obfuscation(text: str) -> bool:
+    return bool(SPACED_RE.search(text)) or bool(DOTTED_RE.search(text))
+
+
+def has_lexical_signal(text: str, lang: str) -> bool:
+    lex_re = LEXICAL_PATTERNS.get(lang, LEXICAL_PATTERNS["en"])
+    if lex_re.search(text):
+        return True
+    if lang == "id":
+        return bool(ID_EXTRA_LEX_RE.search(text)) or bool(BRAND_DIGITS_RE.search(text))
+    return False
 
 ANNOTATION_COLUMNS = [
     "comment_id",
@@ -63,6 +125,13 @@ def load_and_dedup(
     input_path: Path,
     lsh_threshold: float,
 ) -> Tuple[Dict[str, List[Dict]], Dict[str, int]]:
+    from datasketch import MinHashLSH
+
+    try:
+        from scripts.audit_raw_pool import build_minhash
+    except ImportError:
+        from audit_raw_pool import build_minhash
+
     print(f"[LOAD] Reading {input_path}...", flush=True)
     raw_records: List[Dict] = []
     empty_dropped = 0
@@ -140,12 +209,11 @@ def load_and_dedup(
 
 
 def assign_signal_bucket(text: str, lang: str) -> str:
-    lex_re = LEXICAL_PATTERNS.get(lang, LEXICAL_PATTERNS["en"])
     if REDIRECT_RE.search(text):
         return "redirect"
-    if has_unicode_obfuscation_signal(text):
+    if has_catalog_unicode_obfuscation(text) or has_structural_obfuscation(text):
         return "unicode_anomaly"
-    if lex_re.search(text):
+    if has_lexical_signal(text, lang):
         return "lexical"
     return "random_baseline"
 
@@ -218,6 +286,8 @@ def split_train_val_author_disjoint(
     if not candidates:
         return [], []
 
+    from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold
+
     groups = [r.get("author_hash") or f"anon_{r['comment_id']}" for r in candidates]
     unique_groups = set(groups)
     if len(unique_groups) < 2:
@@ -245,29 +315,45 @@ def sample_hard_neg_candidates(
     per_subtype: int,
     rng: random.Random,
 ) -> List[Dict]:
-    lex_re = LEXICAL_PATTERNS.get(lang, LEXICAL_PATTERNS["en"])
-    benign_unicode_pool: List[Dict] = []
+    hn_lex_re = HN_DISCOURSE_RE.get(lang, HN_DISCOURSE_RE["en"])
+    styled_benign_pool: List[Dict] = []
+    emoji_benign_pool: List[Dict] = []
     anti_lex_pool: List[Dict] = []
 
     for rec in holdout_rem:
         text = rec["text_raw"]
-        has_non_ascii = rec.get("has_non_ascii", any(ord(c) > 127 for c in text))
-        lex_hit = bool(lex_re.search(text))
+        text_no_reply = YT_REPLY_ZW_PREFIX_RE.sub("", text)
+        has_non_ascii = any(ord(c) > 127 for c in text_no_reply)
+        lex_hit = has_lexical_signal(text, lang)
+        hn_hit = bool(hn_lex_re.search(text))
         redir_hit = bool(REDIRECT_RE.search(text))
-        uni_hit = has_unicode_obfuscation_signal(text)
+        struct_hit = has_structural_obfuscation(text)
 
-        if has_non_ascii and not lex_hit and not redir_hit and not uni_hit:
-            item = dict(rec)
-            item["signal_bucket"] = "hn_benign_unicode"
-            benign_unicode_pool.append(item)
-        elif lex_hit:
+        if hn_hit or lex_hit:
             item = dict(rec)
             item["signal_bucket"] = "hn_lexical_overlap"
             anti_lex_pool.append(item)
+        elif has_non_ascii and not redir_hit and not struct_hit:
+            is_styled_or_script = (
+                bool(MATH_ALPHANUM_RE.search(text))
+                or bool(FULLWIDTH_RE.search(text))
+                or bool(CIRCLED_ENCLOSED_RE.search(text))
+                or bool(NON_LATIN_SCRIPT_RE.search(text))
+                or bool(KAOMOJI_RE.search(text))
+            )
+            item = dict(rec)
+            item["signal_bucket"] = "hn_benign_unicode"
+            if is_styled_or_script:
+                styled_benign_pool.append(item)
+            else:
+                emoji_benign_pool.append(item)
 
-    picked_benign = rng.sample(benign_unicode_pool, min(per_subtype, len(benign_unicode_pool)))
+    picked_styled = rng.sample(styled_benign_pool, min(per_subtype, len(styled_benign_pool)))
+    needed_emoji = per_subtype - len(picked_styled)
+    picked_emoji = rng.sample(emoji_benign_pool, min(needed_emoji, len(emoji_benign_pool))) if needed_emoji > 0 else []
     picked_lex = rng.sample(anti_lex_pool, min(per_subtype, len(anti_lex_pool)))
-    combined = picked_benign + picked_lex
+
+    combined = picked_styled + picked_emoji + picked_lex
     rng.shuffle(combined)
     return combined
 
