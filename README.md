@@ -20,7 +20,7 @@ Rule-based text normalizers (NFKC, confusable mappings, regex sanitizers) fail a
 | [`docs/RESEARCH_SCOPE.md`](docs/RESEARCH_SCOPE.md) | Locked problem framing (Rev 3, Bilingual ID/EN), RQs, SSL & cross-lingual ablation matrices, orthogonal LOOFO disjointness, and threats to validity. |
 | [`docs/SOTA_GAP_AUDIT.md`](docs/SOTA_GAP_AUDIT.md) | Full 2015–December 2026 SOTA literature audit, 24-work synthesis matrix, 6-dimension gap matrix, reviewer defense playbook, 4 vector SVG figures, and 214 verified references. |
 | [`docs/ANNOTATION_RUBRIC.md`](docs/ANNOTATION_RUBRIC.md) | Strict Text-Only Rule, bilingual (`id`/`en`) Label `1` vs `0` definitions, Hard-Negative criteria, edge-case decision matrix, and Cohen's $\kappa \ge 0.80$ protocol. |
-| [`docs/DATA_GOVERNANCE_AND_HARVESTING.md`](docs/DATA_GOVERNANCE_AND_HARVESTING.md) | Multi-wave video harvesting & per-video cap rationale, Partition Lock before mining, YouTube API ToS & UU PDP compliance, and Dehydrated ID-only release policy. |
+| [`docs/DATA_GOVERNANCE_AND_HARVESTING.md`](docs/DATA_GOVERNANCE_AND_HARVESTING.md) | Target raw corpus funnel (300k–350k), wave stopping criteria, per-video cap rationale, Partition Lock before mining, YouTube API ToS & UU PDP compliance, and Dehydrated ID-only release policy. |
 
 ## Repository Structure
 
@@ -30,15 +30,16 @@ rawguard-bt/
 │   ├── RESEARCH_SCOPE.md                   # Locked scope (Rev 3, Bilingual ID/EN)
 │   ├── SOTA_GAP_AUDIT.md                   # Full SOTA audit (2015–Dec 2026) & 214 refs
 │   ├── ANNOTATION_RUBRIC.md                # Bilingual operational definitions & kappa protocol
-│   ├── DATA_GOVERNANCE_AND_HARVESTING.md   # Multi-wave harvesting, ToS & dehydrated release policy
+│   ├── DATA_GOVERNANCE_AND_HARVESTING.md   # Raw funnel, stopping criteria, ToS & dehydrated policy
 │   └── assets/
 │       ├── fig1_byte_jepa_venn.svg
 │       ├── fig2_normalizer_failure_and_iid_gap.svg
 │       ├── fig3_coverage_matrix.svg
 │       └── fig4_target_journals_sjr.svg
 ├── scripts/
-│   ├── discover_videos.py                  # Stratified YouTube video sampling
-│   └── fetch_youtube_comments.py           # Zero-PII UTF-8 raw comment collector (YouTube Data API v3)
+│   ├── discover_videos.py                  # Multi-wave bilingual (ID + US) stratified video discovery
+│   ├── fetch_youtube_comments.py           # Zero-PII UTF-8 bulk harvester with cumulative lang caps
+│   └── audit_raw_pool.py                   # MinHash shrinkage, byte percentiles (p50–p99) & wave gate
 ├── src/
 │   └── models/
 │       └── rawguard_bt.py                  # Initial Byte-CNN / ByT5 baseline modules & Focal Loss
@@ -48,22 +49,26 @@ rawguard-bt/
 └── README.md
 ```
 
-## Quickstart
+## Quickstart (Multi-Wave Bilingual Harvesting)
 
-1. Install dependencies:
+1. Install dependencies and configure `.env`:
    ```bash
    pip install -r requirements.txt
-   ```
-
-2. Configure environment variables:
-   ```bash
    cp .env.example .env
    ```
 
-3. Collect stratified raw UTF-8 YouTube comments:
+2. **Wave 1** — Discover stratified videos (`ID` + `US`), harvest 100k raw comments/language, and run the automated audit gate:
    ```bash
-   python scripts/discover_videos.py
-   python scripts/fetch_youtube_comments.py
+   python scripts/discover_videos.py --region ALL --wave 1 --per-category 25
+   python scripts/fetch_youtube_comments.py --region ALL --target-raw 100000 --max-pages-per-video 15
+   python scripts/audit_raw_pool.py
+   ```
+
+3. **Wave 2+ (if `verdict=NEEDS_NEXT_WAVE`)** — Append new videos and raise the cumulative target (e.g., 150k ID / 200k EN):
+   ```bash
+   python scripts/discover_videos.py --region US --wave 2 --search-queries "crypto news" "personal finance podcast"
+   python scripts/fetch_youtube_comments.py --region US --target-raw 200000 --max-pages-per-video 15
+   python scripts/audit_raw_pool.py
    ```
 
 ## Data Governance & Ethics

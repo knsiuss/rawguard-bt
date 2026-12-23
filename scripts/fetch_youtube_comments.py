@@ -1,3 +1,4 @@
+import argparse
 import csv
 import hashlib
 import hmac
@@ -14,20 +15,6 @@ from googleapiclient.errors import HttpError
 
 load_dotenv()
 
-API_KEY = os.getenv("YOUTUBE_API_KEY")
-HASH_SECRET = os.getenv("AUTHOR_HASH_SECRET")
-if not API_KEY or not HASH_SECRET:
-    raise RuntimeError("YOUTUBE_API_KEY and AUTHOR_HASH_SECRET must be set in .env")
-
-VIDEOS_CSV = Path("videos.csv")
-OUTPUT_JSONL = Path("data/raw_comments_utf8.jsonl")
-STATE_FILE = Path("data/checkpoint_state.json")
-
-MAX_QUOTA_PER_RUN = 9000
-MAX_PAGES_PER_VIDEO = 7
-FETCH_FULL_REPLIES = True
-SLEEP_BETWEEN_CALLS = 0.15
-
 INVISIBLE_CODEPOINTS = {
     "\u200b", "\u200c", "\u200d", "\u200e", "\u200f",
     "\u202a", "\u202b", "\u202c", "\u202d", "\u202e",
@@ -35,35 +22,35 @@ INVISIBLE_CODEPOINTS = {
 }
 
 
-def hash_author_id(raw_channel_id: Optional[str]) -> Optional[str]:
+def hash_author_id(raw_channel_id: Optional[str], secret: str) -> Optional[str]:
     if not raw_channel_id:
         return None
-    return hmac.new(
-        HASH_SECRET.encode("utf-8"),
-        raw_channel_id.encode("utf-8"),
-        hashlib.sha256,
-    ).hexdigest()[:16]
+    return hmac.new(secret.encode("utf-8"), raw_channel_id.encode("utf-8"), hashlib.sha256).hexdigest()[:16]
 
 
 def extract_record(
     comment_id: str,
     snippet: Dict,
-    video_id: str,
-    category: str,
+    meta: Dict,
     is_reply: bool,
     parent_id: Optional[str],
     collected_at: str,
+    hash_secret: str,
 ) -> Dict:
     raw_text = snippet.get("textOriginal") or snippet.get("textDisplay") or ""
-    author_channel_obj = snippet.get("authorChannelId") or {}
+    author_obj = snippet.get("authorChannelId") or {}
     return {
         "comment_id": comment_id,
-        "video_id": video_id,
-        "category": category,
+        "video_id": meta["video_id"],
+        "region": meta["region"],
+        "lang": meta["lang"],
+        "category": meta["category"],
+        "wave": int(meta["wave"]),
         "is_reply": is_reply,
         "parent_id": parent_id,
-        "author_hash": hash_author_id(author_channel_obj.get("value")),
+        "author_hash": hash_author_id(author_obj.get("value"), hash_secret),
         "text_raw": raw_text,
+        "byte_len": len(raw_text.encode("utf-8")),
         "like_count": snippet.get("likeCount", 0),
         "published_at": snippet.get("publishedAt"),
         "updated_at": snippet.get("updatedAt"),
@@ -73,29 +60,33 @@ def extract_record(
     }
 
 
-def load_state() -> Dict:
-    if STATE_FILE.exists():
-        return json.loads(STATE_FILE.read_text(encoding="utf-8"))
-    return {"completed_videos": [], "page_tokens": {}, "seen_comment_ids": []}
+def load_state(path: Path) -> Dict:
+    if path.exists():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data.setdefault("lang_counts", {"id": 0, "en": 0})
+        return data
+    return {"completed_videos": [], "page_tokens": {}, "seen_comment_ids": [], "lang_counts": {"id": 0, "en": 0}}
 
 
-def save_state(state: Dict) -> None:
-    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+def save_state(path: Path, state: Dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def fetch_all_replies(
     youtube,
     parent_id: str,
-    video_id: str,
-    category: str,
+    meta: Dict,
     collected_at: str,
     seen_ids: set,
     quota_counter: List[int],
+    max_quota: int,
+    sleep_s: float,
+    hash_secret: str,
 ) -> List[Dict]:
-    records = []
+    records: List[Dict] = []
     next_token = None
-    while quota_counter[0] < MAX_QUOTA_PER_RUN:
+    while quota_counter[0] < max_quota:
         resp = youtube.comments().list(
             part="snippet",
             parentId=parent_id,
@@ -104,16 +95,14 @@ def fetch_all_replies(
             pageToken=next_token,
         ).execute()
         quota_counter[0] += 1
-        time.sleep(SLEEP_BETWEEN_CALLS)
+        time.sleep(sleep_s)
 
         for item in resp.get("items", []):
             cid = item["id"]
             if cid in seen_ids:
                 continue
             seen_ids.add(cid)
-            records.append(
-                extract_record(cid, item["snippet"], video_id, category, True, parent_id, collected_at)
-            )
+            records.append(extract_record(cid, item["snippet"], meta, True, parent_id, collected_at, hash_secret))
 
         next_token = resp.get("nextPageToken")
         if not next_token:
@@ -121,35 +110,70 @@ def fetch_all_replies(
     return records
 
 
-def main() -> None:
-    OUTPUT_JSONL.parent.mkdir(parents=True, exist_ok=True)
-    youtube = build("youtube", "v3", developerKey=API_KEY)
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Zero-PII multi-wave bilingual YouTube comment harvester.")
+    parser.add_argument("--videos", type=Path, default=Path("videos.csv"))
+    parser.add_argument("--output", type=Path, default=Path("data/raw_comments_utf8.jsonl"))
+    parser.add_argument("--state", type=Path, default=Path("data/checkpoint_state.json"))
+    parser.add_argument("--region", choices=["ID", "US", "ALL"], default="ALL")
+    parser.add_argument("--target-raw", type=int, default=100000, help="Cumulative raw comments target per language.")
+    parser.add_argument("--max-pages-per-video", type=int, default=15, help="Ceiling cap (~100 top-level comments/page).")
+    parser.add_argument("--max-quota", type=int, default=9000)
+    parser.add_argument("--sleep", type=float, default=0.12)
+    parser.add_argument("--fetch-full-replies", action="store_true", help="Disabled by default for quota efficiency.")
+    return parser.parse_args()
 
-    state = load_state()
+
+def main() -> None:
+    args = parse_args()
+    api_key = os.getenv("YOUTUBE_API_KEY")
+    hash_secret = os.getenv("AUTHOR_HASH_SECRET")
+    if not api_key or not hash_secret:
+        raise RuntimeError("YOUTUBE_API_KEY and AUTHOR_HASH_SECRET must be set in .env")
+
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    youtube = build("youtube", "v3", developerKey=api_key)
+    state = load_state(args.state)
     completed_videos = set(state["completed_videos"])
     seen_ids = set(state["seen_comment_ids"])
+    lang_counts: Dict[str, int] = state["lang_counts"]
     quota_counter = [0]
     total_saved = 0
 
-    with VIDEOS_CSV.open("r", encoding="utf-8") as f:
+    with args.videos.open("r", encoding="utf-8") as f:
         video_rows = list(csv.DictReader(f))
 
-    with OUTPUT_JSONL.open("a", encoding="utf-8") as out_f:
+    with args.output.open("a", encoding="utf-8") as out_f:
         for row in video_rows:
+            region = row.get("region", "ID").strip()
+            lang = row.get("lang", "id").strip()
+            if args.region != "ALL" and region != args.region:
+                continue
             video_id = row["video_id"].strip()
-            category = row["category"].strip()
-
             if video_id in completed_videos:
                 continue
-            if quota_counter[0] >= MAX_QUOTA_PER_RUN:
-                print(f"[STOP] Quota cap ({MAX_QUOTA_PER_RUN}) reached.")
+            if lang_counts.get(lang, 0) >= args.target_raw:
+                continue
+            if quota_counter[0] >= args.max_quota:
+                print(f"[STOP] Quota cap ({args.max_quota}) reached.")
                 break
 
+            meta = {
+                "video_id": video_id,
+                "region": region,
+                "lang": lang,
+                "category": row["category"].strip(),
+                "wave": row.get("wave", "1").strip(),
+            }
             next_page_token = state["page_tokens"].get(video_id)
             pages_fetched = 0
 
             try:
-                while pages_fetched < MAX_PAGES_PER_VIDEO and quota_counter[0] < MAX_QUOTA_PER_RUN:
+                while (
+                    pages_fetched < args.max_pages_per_video
+                    and quota_counter[0] < args.max_quota
+                    and lang_counts.get(lang, 0) < args.target_raw
+                ):
                     resp = youtube.commentThreads().list(
                         part="snippet,replies",
                         videoId=video_id,
@@ -161,24 +185,23 @@ def main() -> None:
                     quota_counter[0] += 1
                     pages_fetched += 1
                     collected_at = datetime.now(timezone.utc).isoformat()
-                    time.sleep(SLEEP_BETWEEN_CALLS)
+                    time.sleep(args.sleep)
 
-                    batch = []
+                    batch: List[Dict] = []
                     for item in resp.get("items", []):
                         top = item["snippet"]["topLevelComment"]
                         top_id = top["id"]
                         if top_id not in seen_ids:
                             seen_ids.add(top_id)
-                            batch.append(
-                                extract_record(top_id, top["snippet"], video_id, category, False, None, collected_at)
-                            )
+                            batch.append(extract_record(top_id, top["snippet"], meta, False, None, collected_at, hash_secret))
 
                         total_replies = item["snippet"].get("totalReplyCount", 0)
                         if total_replies > 0:
-                            if FETCH_FULL_REPLIES and total_replies > 5:
+                            if args.fetch_full_replies and total_replies > 5:
                                 batch.extend(
                                     fetch_all_replies(
-                                        youtube, top_id, video_id, category, collected_at, seen_ids, quota_counter
+                                        youtube, top_id, meta, collected_at, seen_ids,
+                                        quota_counter, args.max_quota, args.sleep, hash_secret,
                                     )
                                 )
                             else:
@@ -187,42 +210,42 @@ def main() -> None:
                                     if rep_id not in seen_ids:
                                         seen_ids.add(rep_id)
                                         batch.append(
-                                            extract_record(
-                                                rep_id, rep["snippet"], video_id, category, True, top_id, collected_at
-                                            )
+                                            extract_record(rep_id, rep["snippet"], meta, True, top_id, collected_at, hash_secret)
                                         )
 
                     for rec in batch:
                         out_f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-                        total_saved += 1
                     out_f.flush()
+                    total_saved += len(batch)
+                    lang_counts[lang] = lang_counts.get(lang, 0) + len(batch)
 
                     next_page_token = resp.get("nextPageToken")
                     state["page_tokens"][video_id] = next_page_token
                     state["seen_comment_ids"] = list(seen_ids)
-                    save_state(state)
-
-                    if not next_page_token:
+                    state["lang_counts"] = lang_counts
+                    if not next_page_token or pages_fetched >= args.max_pages_per_video:
                         completed_videos.add(video_id)
                         state["completed_videos"] = list(completed_videos)
                         state["page_tokens"].pop(video_id, None)
-                        save_state(state)
+                        save_state(args.state, state)
                         break
+                    save_state(args.state, state)
 
-                print(f"[DONE] {video_id} ({category}): {pages_fetched} pages | quota={quota_counter[0]}")
+                print(f"[DONE] {region}/{video_id} ({meta['category']}): {pages_fetched}p | {lang}={lang_counts[lang]} | quota={quota_counter[0]}")
             except HttpError as err:
                 if err.resp.status == 403 and "commentsDisabled" in str(err):
                     completed_videos.add(video_id)
                     state["completed_videos"] = list(completed_videos)
-                    save_state(state)
+                    save_state(args.state, state)
                 elif err.resp.status == 403 and "quotaExceeded" in str(err):
-                    save_state(state)
+                    save_state(args.state, state)
+                    print("[STOP] YouTube API daily quota exceeded.")
                     break
                 else:
                     print(f"[ERROR] {video_id}: HTTP {err.resp.status}")
-                    save_state(state)
+                    save_state(args.state, state)
 
-    print(f"Finished. Saved {total_saved} new comments | Quota used: {quota_counter[0]}")
+    print(f"Finished. +{total_saved} new comments | Totals={lang_counts} | Quota used={quota_counter[0]}")
 
 
 if __name__ == "__main__":
