@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" width="960" height="460" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <rect width="960" height="460" fill="#ffffff" rx="8"/>
+  <rect x="1" y="1" width="958" height="458" fill="none" stroke="#e2e8f0" stroke-width="1.5" rx="8"/>
+
+  <!-- Header -->
+  <text x="480" y="38" text-anchor="middle" font-size="17" font-weight="700" fill="#0f172a">Perbandingan SCImago Journal Rank (SJR) Kandidat Jurnal Target Scopus Q1/Q2</text>
+  <text x="480" y="58" text-anchor="middle" font-size="12" fill="#475569">Jurnal Hybrid/Subscription (tanpa APC jalur reguler) vs. Gold Open Access — Nilai SJR terverifikasi dari Audit SOTA</text>
+
+  <!-- Legend -->
+  <g transform="translate(275, 76)">
+    <rect x="0" y="0" width="14" height="14" rx="2" fill="#1e3a8a"/>
+    <text x="20" y="11" font-size="11.5" fill="#1e293b">Hybrid / Subscription (Tanpa APC reguler)</text>
+    <rect x="270" y="0" width="14" height="14" rx="2" fill="#c2410c"/>
+    <text x="290" y="11" font-size="11.5" fill="#1e293b">Gold Open Access (Ber-APC)</text>
+  </g>
+
+  <!-- Gridlines: x=340 to 840 (500px = 1.50 SJR => 333.33px per 1.0 SJR) -->
+  <g stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3">
+    <line x1="340" y1="108" x2="340" y2="376"/>
+    <line x1="506.7" y1="108" x2="506.7" y2="376"/>
+    <line x1="673.3" y1="108" x2="673.3" y2="376"/>
+    <line x1="840" y1="108" x2="840" y2="376"/>
+  </g>
+
+  <!-- Bars -->
+  <!-- 1. Natural Language Processing Journal (Elsevier, Q1, Gold OA) 1.266 -> 422.0px -->
+  <text x="328" y="132" text-anchor="end" font-size="11.5" fill="#0f172a">Natural Language Processing Journal (Q1, Elsevier)</text>
+  <rect x="340" y="116" width="422" height="23" rx="3" fill="#c2410c"/>
+  <text x="770" y="132" font-size="11.5" font-weight="700" fill="#0f172a">1,266</text>
+
+  <!-- 2. Machine Learning with Applications (Elsevier, Q1, Gold OA) 1.225 -> 408.3px -->
+  <text x="328" y="168" text-anchor="end" font-size="11.5" fill="#0f172a">Machine Learning with Applications (Q1, Elsevier)</text>
+  <rect x="340" y="152" width="408.3" height="23" rx="3" fill="#c2410c"/>
+  <text x="756" y="168" font-size="11.5" font-weight="700" fill="#0f172a">1,225</text>
+
+  <!-- 3. Neural Computing and Applications (Springer, Q1, Hybrid) 1.067 -> 355.7px -->
+  <text x="328" y="204" text-anchor="end" font-size="11.5" fill="#0f172a">Neural Computing and Applications (Q1, Springer)</text>
+  <rect x="340" y="188" width="355.7" height="23" rx="3" fill="#1e3a8a"/>
+  <text x="704" y="204" font-size="11.5" font-weight="700" fill="#0f172a">1,067</text>
+
+  <!-- 4. IEEE Access (IEEE, Q1, Gold OA) 0.884 -> 294.7px -->
+  <text x="328" y="240" text-anchor="end" font-size="11.5" fill="#0f172a">IEEE Access (Q1, IEEE)</text>
+  <rect x="340" y="224" width="294.7" height="23" rx="3" fill="#c2410c"/>
+  <text x="643" y="240" font-size="11.5" font-weight="700" fill="#0f172a">0,884</text>
+
+  <!-- 5. Social Network Analysis and Mining (Springer, Q1/Q2, Hybrid) 0.675 -> 225.0px -->
+  <text x="328" y="276" text-anchor="end" font-size="11.5" fill="#0f172a">Social Network Analysis and Mining (Q1/Q2, Springer)</text>
+  <rect x="340" y="260" width="225" height="23" rx="3" fill="#1e3a8a"/>
+  <text x="573" y="276" font-size="11.5" font-weight="700" fill="#0f172a">0,675</text>
+
+  <!-- 6. PeerJ Computer Science (PeerJ, Q2, Gold OA) 0.618 -> 206.0px -->
+  <text x="328" y="312" text-anchor="end" font-size="11.5" fill="#0f172a">PeerJ Computer Science (Q2, PeerJ)</text>
+  <rect x="340" y="296" width="206" height="23" rx="3" fill="#c2410c"/>
+  <text x="554" y="312" font-size="11.5" font-weight="700" fill="#0f172a">0,618</text>
+
+  <!-- 7. ACM TALLIP (ACM, Q2, Hybrid) 0.574 -> 191.3px -->
+  <text x="328" y="348" text-anchor="end" font-size="11.5" fill="#0f172a">ACM TALLIP (Q2, ACM)</text>
+  <rect x="340" y="332" width="191.3" height="23" rx="3" fill="#1e3a8a"/>
+  <text x="539" y="348" font-size="11.5" font-weight="700" fill="#0f172a">0,574</text>
+
+  <!-- X-axis labels -->
+  <text x="340" y="392" text-anchor="middle" font-size="10.5" fill="#64748b">0,00</text>
+  <text x="506.7" y="392" text-anchor="middle" font-size="10.5" fill="#64748b">0,50</text>
+  <text x="673.3" y="392" text-anchor="middle" font-size="10.5" fill="#64748b">1,00</text>
+  <text x="840" y="392" text-anchor="middle" font-size="10.5" fill="#64748b">1,50</text>
+
+  <!-- Footnotes -->
+  <text x="480" y="422" text-anchor="middle" font-size="10.5" fill="#475569">Catatan: Journal of Information Security and Applications (Elsevier, Scopus Q1 Hybrid) juga masuk daftar target utama.</text>
+  <text x="480" y="439" text-anchor="middle" font-size="10.5" fill="#991b1b">Peringatan: Seluruh status kuartil wajib diverifikasi ulang pada Scopus Sources saat pengiriman; IJEECS telah dihentikan dari Scopus sejak Maret 2025.</text>
+</svg>

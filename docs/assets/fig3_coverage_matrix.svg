@@ -1,0 +1,267 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 760" width="980" height="760" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <rect width="980" height="760" fill="#ffffff" rx="8"/>
+  <rect x="1" y="1" width="978" height="758" fill="none" stroke="#e2e8f0" stroke-width="1.5" rx="8"/>
+
+  <!-- Title -->
+  <text x="490" y="36" text-anchor="middle" font-size="17" font-weight="700" fill="#0f172a">Matriks Cakupan 7 Dimensi Metodologis Lintas 20 Karya Kunci (2015–2026) vs. Byte-JEPA</text>
+  <text x="490" y="56" text-anchor="middle" font-size="12" fill="#475569">Lingkaran penuh = Terpenuhi Penuh · Setengah = Parsial / Domain Berbeda · Kosong = Tidak Ada</text>
+
+  <!-- Legend -->
+  <g transform="translate(310, 70)">
+    <circle cx="0" cy="6" r="6" fill="#0f172a"/>
+    <text x="14" y="10" font-size="11" fill="#1e293b">Terpenuhi Penuh</text>
+    <circle cx="135" cy="6" r="6" fill="#94a3b8"/>
+    <text x="149" y="10" font-size="11" fill="#1e293b">Parsial / Domain Lain</text>
+    <circle cx="290" cy="6" r="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="304" y="10" font-size="11" fill="#1e293b">Tidak Ada</text>
+  </g>
+
+  <!-- Column Headers (7 columns starting at x=330, step=90) -->
+  <rect x="28" y="96" width="924" height="44" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="42" y="123" font-size="11.5" font-weight="700" fill="#0f172a">Karya Kunci / Kelompok Studi</text>
+  <g text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">
+    <text x="370" y="115">Raw UTF-8</text><text x="370" y="129" font-weight="400" fill="#475569">0% Norm.</text>
+    <text x="460" y="115">Codepoint</text><text x="460" y="129" font-weight="400" fill="#475569">Masking</text>
+    <text x="550" y="115">JEPA</text><text x="550" y="129" font-weight="400" fill="#475569">Laten</text>
+    <text x="640" y="115">EMA +</text><text x="640" y="129" font-weight="400" fill="#475569">VICReg</text>
+    <text x="730" y="115">RankMe /</text><text x="730" y="129" font-weight="400" fill="#475569">Eff. Rank</text>
+    <text x="820" y="115">Zero-Shot</text><text x="820" y="129" font-weight="400" fill="#475569">LOOFO</text>
+    <text x="910" y="115">Hard Neg.</text><text x="910" y="129" font-weight="400" fill="#475569">Shortcut</text>
+  </g>
+
+  <!-- Reusable marker styles via inline elements, row height 27px starting y=140 -->
+  <g font-size="11" fill="#1e293b">
+    <!-- Row 1: I-JEPA (2023) -->
+    <rect x="28" y="140" width="924" height="27" fill="#ffffff" stroke="#f1f5f9"/>
+    <text x="42" y="158">1. I-JEPA (Assran et al., CVPR 2023)</text>
+    <circle cx="370" cy="153.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="460" cy="153.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="550" cy="153.5" r="6" fill="#94a3b8"/>
+    <circle cx="640" cy="153.5" r="6" fill="#94a3b8"/>
+    <circle cx="730" cy="153.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="820" cy="153.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="910" cy="153.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Row 2: C-JEPA (2024) -->
+    <rect x="28" y="167" width="924" height="27" fill="#f8fafc" stroke="#f1f5f9"/>
+    <text x="42" y="185">2. C-JEPA (Mo &amp; Tong, NeurIPS 2024)</text>
+    <circle cx="370" cy="180.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="460" cy="180.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="550" cy="180.5" r="6" fill="#94a3b8"/>
+    <circle cx="640" cy="180.5" r="6" fill="#0f172a"/>
+    <circle cx="730" cy="180.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="820" cy="180.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="910" cy="180.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Row 3: VICReg (2022) & RankMe (2023) -->
+    <rect x="28" y="194" width="924" height="27" fill="#ffffff" stroke="#f1f5f9"/>
+    <text x="42" y="212">3. VICReg (ICLR 2022) &amp; RankMe (ICML 2023)</text>
+    <circle cx="370" cy="207.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="460" cy="207.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="550" cy="207.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="640" cy="207.5" r="6" fill="#94a3b8"/>
+    <circle cx="730" cy="207.5" r="6" fill="#0f172a"/>
+    <circle cx="820" cy="207.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="910" cy="207.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Row 4: data2vec 2.0 (2023) -->
+    <rect x="28" y="221" width="924" height="27" fill="#f8fafc" stroke="#f1f5f9"/>
+    <text x="42" y="239">4. data2vec &amp; 2.0 (Baevski et al., ICML 2022–23)</text>
+    <circle cx="370" cy="234.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="460" cy="234.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="550" cy="234.5" r="6" fill="#0f172a"/>
+    <circle cx="640" cy="234.5" r="6" fill="#94a3b8"/>
+    <circle cx="730" cy="234.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="820" cy="234.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="910" cy="234.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Row 5: LLM-JEPA (ICLR 2026) -->
+    <rect x="28" y="248" width="924" height="27" fill="#ffffff" stroke="#f1f5f9"/>
+    <text x="42" y="266">5. LLM-JEPA (Huang et al., ICLR 2026)</text>
+    <circle cx="370" cy="261.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="460" cy="261.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="550" cy="261.5" r="6" fill="#0f172a"/>
+    <circle cx="640" cy="261.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="730" cy="261.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="820" cy="261.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="910" cy="261.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Row 6: Pantagruel (LREC 2026) -->
+    <rect x="28" y="275" width="924" height="27" fill="#f8fafc" stroke="#f1f5f9"/>
+    <text x="42" y="293">6. Pantagruel (Le et al., LREC 2026)</text>
+    <circle cx="370" cy="288.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="460" cy="288.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="550" cy="288.5" r="6" fill="#0f172a"/>
+    <circle cx="640" cy="288.5" r="6" fill="#94a3b8"/>
+    <circle cx="730" cy="288.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="820" cy="288.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="910" cy="288.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Row 7: DLLM-JEPA (2026) & StepJEPA (2026) -->
+    <rect x="28" y="302" width="924" height="27" fill="#ffffff" stroke="#f1f5f9"/>
+    <text x="42" y="320">7. DLLM-JEPA &amp; StepJEPA (arXiv 2026)</text>
+    <circle cx="370" cy="315.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="460" cy="315.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="550" cy="315.5" r="6" fill="#0f172a"/>
+    <circle cx="640" cy="315.5" r="6" fill="#94a3b8"/>
+    <circle cx="730" cy="315.5" r="6" fill="#94a3b8"/>
+    <circle cx="820" cy="315.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="910" cy="315.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Row 8: niko3x/text-jepa-350m (HF Log Des 2026) -->
+    <rect x="28" y="329" width="924" height="27" fill="#f8fafc" stroke="#f1f5f9"/>
+    <text x="42" y="347">8. niko3x/text-jepa-350m (HF Log, non-peer)</text>
+    <circle cx="370" cy="342.5" r="6" fill="#94a3b8"/>
+    <circle cx="460" cy="342.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="550" cy="342.5" r="6" fill="#0f172a"/>
+    <circle cx="640" cy="342.5" r="6" fill="#94a3b8"/>
+    <circle cx="730" cy="342.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="820" cy="342.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="910" cy="342.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Row 9: Iram et al. (PMLR 2026) -->
+    <rect x="28" y="356" width="924" height="27" fill="#ffffff" stroke="#f1f5f9"/>
+    <text x="42" y="374">9. Iram et al. — JEPA Phishing (PMLR 2026)</text>
+    <circle cx="370" cy="369.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="460" cy="369.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="550" cy="369.5" r="6" fill="#0f172a"/>
+    <circle cx="640" cy="369.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="730" cy="369.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="820" cy="369.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="910" cy="369.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Row 10: ByT5 (TACL 2022) -->
+    <rect x="28" y="383" width="924" height="27" fill="#f8fafc" stroke="#f1f5f9"/>
+    <text x="42" y="401">10. ByT5 (Xue et al., TACL 2022)</text>
+    <circle cx="370" cy="396.5" r="6" fill="#0f172a"/>
+    <circle cx="460" cy="396.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="550" cy="396.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="640" cy="396.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="730" cy="396.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="820" cy="396.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="910" cy="396.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Row 11: CANINE (2022) & Charformer (2022) -->
+    <rect x="28" y="410" width="924" height="27" fill="#ffffff" stroke="#f1f5f9"/>
+    <text x="42" y="428">11. CANINE (TACL 2022) &amp; Charformer (ICLR 2022)</text>
+    <circle cx="370" cy="423.5" r="6" fill="#0f172a"/>
+    <circle cx="460" cy="423.5" r="6" fill="#94a3b8"/>
+    <circle cx="550" cy="423.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="640" cy="423.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="730" cy="423.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="820" cy="423.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="910" cy="423.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Row 12: PIXEL (2023) & PIXEL-M4 (2025) -->
+    <rect x="28" y="437" width="924" height="27" fill="#f8fafc" stroke="#f1f5f9"/>
+    <text x="42" y="455">12. PIXEL (ICLR 2023) &amp; PIXEL-M4 (EMNLP 2025)</text>
+    <circle cx="370" cy="450.5" r="6" fill="#94a3b8"/>
+    <circle cx="460" cy="450.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="550" cy="450.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="640" cy="450.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="730" cy="450.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="820" cy="450.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="910" cy="450.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Row 13: MrT5 (2025), BLT (2025), H-Net (2026) -->
+    <rect x="28" y="464" width="924" height="27" fill="#ffffff" stroke="#f1f5f9"/>
+    <text x="42" y="482">13. MrT5 (ICLR 2025) · BLT (ACL 2025) · H-Net (2026)</text>
+    <circle cx="370" cy="477.5" r="6" fill="#0f172a"/>
+    <circle cx="460" cy="477.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="550" cy="477.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="640" cy="477.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="730" cy="477.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="820" cy="477.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="910" cy="477.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Row 14: Char-CNN (Zhang 2015; Aljofey 2020) -->
+    <rect x="28" y="491" width="924" height="27" fill="#f8fafc" stroke="#f1f5f9"/>
+    <text x="42" y="509">14. Char-CNN (NeurIPS 2015; Aljofey 2020)</text>
+    <circle cx="370" cy="504.5" r="6" fill="#94a3b8"/>
+    <circle cx="460" cy="504.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="550" cy="504.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="640" cy="504.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="730" cy="504.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="820" cy="504.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="910" cy="504.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Row 15: SimCSE (2021) & DCLR (2022) -->
+    <rect x="28" y="518" width="924" height="27" fill="#ffffff" stroke="#f1f5f9"/>
+    <text x="42" y="536">15. SimCSE (EMNLP 2021) &amp; DCLR (ACL 2022)</text>
+    <circle cx="370" cy="531.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="460" cy="531.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="550" cy="531.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="640" cy="531.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="730" cy="531.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="820" cy="531.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="910" cy="531.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Row 16: Boucher (2022), ANTHRO (2022), GLYPH (2026) -->
+    <rect x="28" y="545" width="924" height="27" fill="#f8fafc" stroke="#f1f5f9"/>
+    <text x="42" y="563">16. Boucher (2022) · ANTHRO (2022) · GLYPH (2026)</text>
+    <circle cx="370" cy="558.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="460" cy="558.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="550" cy="558.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="640" cy="558.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="730" cy="558.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="820" cy="558.5" r="6" fill="#94a3b8"/>
+    <circle cx="910" cy="558.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Row 17: Budiman Hidayat et al. (Jul 2026) -->
+    <rect x="28" y="572" width="924" height="27" fill="#ffffff" stroke="#f1f5f9"/>
+    <text x="42" y="590">17. Budiman Hidayat et al. — Judol Hybrid (2026)</text>
+    <circle cx="370" cy="585.5" r="6" fill="#94a3b8"/>
+    <circle cx="460" cy="585.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="550" cy="585.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="640" cy="585.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="730" cy="585.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="820" cy="585.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="910" cy="585.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Row 18: Kamdan / Santika / Ammar / Manullang (2025) -->
+    <rect x="28" y="599" width="924" height="27" fill="#f8fafc" stroke="#f1f5f9"/>
+    <text x="42" y="617">18. Studi Judol YouTube i.i.d. (Kamdan/Ammar 2025)</text>
+    <circle cx="370" cy="612.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="460" cy="612.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="550" cy="612.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="640" cy="612.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="730" cy="612.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="820" cy="612.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="910" cy="612.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Row 19: Widiyanto (2025) & Tjhai (2026) -->
+    <rect x="28" y="626" width="924" height="27" fill="#ffffff" stroke="#f1f5f9"/>
+    <text x="42" y="644">19. Widiyanto (2025) &amp; Tjhai (2026) — Holdout/OOD</text>
+    <circle cx="370" cy="639.5" r="6" fill="#94a3b8"/>
+    <circle cx="460" cy="639.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="550" cy="639.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="640" cy="639.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="730" cy="639.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="820" cy="639.5" r="6" fill="#94a3b8"/>
+    <circle cx="910" cy="639.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+    <!-- Row 20: HateCheck (2021) & Contrast Sets (2020) -->
+    <rect x="28" y="653" width="924" height="27" fill="#f8fafc" stroke="#f1f5f9"/>
+    <text x="42" y="671">20. HateCheck (ACL 2021) &amp; Contrast Sets (2020)</text>
+    <circle cx="370" cy="666.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="460" cy="666.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="550" cy="666.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="640" cy="666.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="730" cy="666.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="820" cy="666.5" r="6" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <circle cx="910" cy="666.5" r="6" fill="#0f172a"/>
+
+    <!-- Highlighted Row 21: Byte-JEPA (Proposed) -->
+    <rect x="28" y="684" width="924" height="34" rx="4" fill="#0f172a"/>
+    <text x="42" y="706" font-size="12" font-weight="700" fill="#ffffff">Byte-JEPA (Usulan Penelitian Ini — Opsi A1)</text>
+    <circle cx="370" cy="701" r="6.5" fill="#ffffff"/>
+    <circle cx="460" cy="701" r="6.5" fill="#ffffff"/>
+    <circle cx="550" cy="701" r="6.5" fill="#ffffff"/>
+    <circle cx="640" cy="701" r="6.5" fill="#ffffff"/>
+    <circle cx="730" cy="701" r="6.5" fill="#ffffff"/>
+    <circle cx="820" cy="701" r="6.5" fill="#ffffff"/>
+    <circle cx="910" cy="701" r="6.5" fill="#ffffff"/>
+  </g>
+
+  <text x="490" y="742" text-anchor="middle" font-size="10.5" fill="#64748b">Sumber: Synthesis Matrix Komparatif Audit SOTA Byte-JEPA (2015–Desember 2026) — Lihat docs/SOTA_GAP_AUDIT.md Bagian 3.1.</text>
+</svg>
